@@ -21,13 +21,15 @@ Kelime Defteri Flask uygulaması.
 """
 
 import hmac
+import mimetypes
+import re
 from pathlib import Path
 from urllib.error import HTTPError
 
 from flask import Flask, Response, abort, g, jsonify, request, send_from_directory
 
 from . import exams, grammar as grammar_module, ielts, languages, lessons, songs, synonyms, tenses, wordbank
-from .config import APP_PASSWORD, APP_PUBLIC, ON_VERCEL, WEB_DIR
+from .config import APP_PASSWORD, APP_PUBLIC, ON_VERCEL, TWA_PACKAGE_NAME, TWA_SHA256_FINGERPRINTS, WEB_DIR
 from .gemini import GeminiError
 from .grammar import GrammarError, analyze_grammar
 from .ipa import prepare_ipa, token_to_ipa
@@ -46,7 +48,15 @@ from .transcripts import (
 )
 from .vocab import build_vocab, translate_all, translate_sentence, translations_for
 
-STATIC_TYPES = {".html", ".css", ".js", ".json", ".png", ".jpg", ".svg", ".ico", ".webp"}  # .json: yalnızca web/data/ (önbellekler web/ dışında)
+STATIC_TYPES = {".html", ".css", ".js", ".json", ".png", ".jpg", ".svg", ".ico", ".webp",  # .json: yalnızca web/data/ (önbellekler web/ dışında)
+                ".webmanifest"}  # web/manifest.webmanifest: uygulama olarak kurulma (PWA, Android TWA)
+mimetypes.add_type("application/manifest+json", ".webmanifest")  # Windows'un tür listesinde yok
+
+# Şifre sorulmadan açılan adresler. İçlerinde kullanıcı verisi ya da API yok:
+# - assetlinks.json: Google, Android uygulamasıyla sitenin aynı sahibe ait olduğunu şifre bilmeden doğrular.
+# - Uygulama bildirimi ve simgeleri: Bubblewrap (APK üretici) ve tarayıcının kurulum ekranı bunları şifresiz ister.
+PUBLIC_PATHS = {"/.well-known/assetlinks.json", "/manifest.webmanifest",
+                "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"}
 
 app = Flask(__name__, static_folder=None)
 app.json.ensure_ascii = False  # IPA sembolleri JSON'da okunur kalsın
@@ -68,6 +78,8 @@ def password_ok():
 
 @app.before_request
 def require_password():
+    if request.path in PUBLIC_PATHS:
+        return None
     if APP_PASSWORD:
         if not password_ok():
             return Response("Kelime Defteri: şifre gerekli.", 401, {
@@ -88,11 +100,31 @@ def home():
     return send_from_directory(WEB_DIR, "index.html")
 
 
+FINGERPRINT = re.compile(r"^([0-9A-F]{2}:){31}[0-9A-F]{2}$")  # SHA-256, keytool biçimi (AB:CD:...)
+
+
+@app.get("/.well-known/assetlinks.json")
+def asset_links():
+    """Digital Asset Links: Android uygulaması (TWA) siteyi adres çubuğu olmadan açabilsin diye.
+    Gizli klasörler (.well-known dahil) web/ altından sunulmaz; yalnızca bu tek adres, ortam değişkenlerinden üretilir.
+    Parmak izi yoksa ya da hiçbiri geçerli değilse 404 (yanlış bir dosya yayımlamaktansa hiç yayımlama)."""
+    prints = [item.strip().upper() for item in TWA_SHA256_FINGERPRINTS.split(",")]
+    prints = [item for item in prints if FINGERPRINT.match(item)]
+    if not prints:
+        abort(404)
+    return jsonify([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {"namespace": "android_app", "package_name": TWA_PACKAGE_NAME, "sha256_cert_fingerprints": prints},
+    }])
+
+
 @app.get("/<path:filename>")
 def static_file(filename):
     # Sadece site dosyalarını sun (server.py gibi dosyalar dışarı açılmasın)
     if Path(filename).suffix.lower() not in STATIC_TYPES:
         abort(404)
+    if any(part.startswith(".") for part in Path(filename).parts):
+        abort(404)  # gizli dosya ve klasörler (.well-known/assetlinks.json yukarıda ayrı üretilir)
     return send_from_directory(WEB_DIR, filename)
 
 

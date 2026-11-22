@@ -81,3 +81,15 @@ document.addEventListener("click", function (event) {
     }
     target.focus();
 });
+
+
+// ===== Uygulama olarak kurulma (PWA / Android TWA) =====
+// Service worker yalnızca güvenli bağlamda (https ya da localhost) çalışır; kayıt başarısız olursa sayfa yine çalışır.
+// Dosya kökten sunulur (/sw.js) ki kapsamı bütün site olsun. Bkz. web/sw.js ve web/manifest.webmanifest.
+if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js").catch(function (problem) {
+            console.warn("Service worker kaydedilemedi:", problem);
+        });
+    });
+}

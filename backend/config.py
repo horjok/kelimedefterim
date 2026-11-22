@@ -47,5 +47,12 @@ CACHE_DIR = Path(os.environ.get("CACHE_DIR") or ("/tmp/kelime-defteri-cache" if 
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
 APP_PUBLIC = os.environ.get("APP_PUBLIC", "") == "1"
 
+# Android uygulaması (Trusted Web Activity) için Digital Asset Links: /.well-known/assetlinks.json.
+# Parmak izi APK'yi imzalayan anahtara bağlı; koda değil ortam değişkenine yazılır (Vercel → Environment Variables).
+# Birden çok parmak izi virgülle ayrılır (ör. kendi imza anahtarın + Play Console'un uygulama imzalama anahtarı).
+# Parmak izi yoksa adres 404 döner.
+TWA_PACKAGE_NAME = os.environ.get("TWA_PACKAGE_NAME", "") or "app.vercel.kelimedefterim_seven.twa"
+TWA_SHA256_FINGERPRINTS = os.environ.get("TWA_SHA256_FINGERPRINTS", "")
+
 HOST = "127.0.0.1"
 PORT = 8000

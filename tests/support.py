@@ -32,7 +32,8 @@ CACHE = TMP / "cache"
 for name in ("VERCEL", "APP_PASSWORD", "APP_PUBLIC", "YT_PROXY_URL", "WEBSHARE_PROXY_USERNAME",
              "WEBSHARE_PROXY_PASSWORD", "GEMINI_FALLBACK_MODELS"):
     os.environ.pop(name, None)
-for name in ("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN"):
+for name in ("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN",
+             "TWA_PACKAGE_NAME", "TWA_SHA256_FINGERPRINTS"):
     os.environ[name] = ""  # load_env_files setdefault kullanır: boş değer .env.local'dakini engeller
 os.environ["CACHE_DIR"] = str(CACHE)
 os.environ["GEMINI_API_KEY"] = "test-anahtari"
