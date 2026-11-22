@@ -727,7 +727,8 @@ document.addEventListener("keydown", function (event) {
         return;
     }
     let target = event.target;
-    if (target.closest("input, textarea, select") || target.isContentEditable) {
+    // Mod sekmesindeyken ← → sekmeler arasında gezer (helpers.js tabsKeyboard), cümle değiştirmez
+    if (target.closest('input, textarea, select, [role="tab"]') || target.isContentEditable) {
         return;
     }
     if (event.key === "ArrowLeft") {
@@ -817,6 +818,7 @@ function setMode(name, scroll) {
     document.querySelectorAll(".mode").forEach(function (button) {
         button.setAttribute("aria-selected", button.dataset.mode === name);
     });
+    tabsRove(document.querySelector(".modes"));  // sekme kalıbı (helpers.js): seçili moda Tab, diğerlerine ← →
     document.getElementById("transcript").scrollTop = 0;
     try { localStorage.setItem("videoMode", name); } catch (error) { }
 
@@ -840,6 +842,7 @@ function setMode(name, scroll) {
 document.querySelectorAll(".mode").forEach(function (button) {
     button.addEventListener("click", function () { setMode(button.dataset.mode, true); });
 });
+tabsKeyboard(document.querySelector(".modes"), function (tab) { setMode(tab.dataset.mode, true); });
 
 // Seçili dilde video gramer analizi yoksa (İspanyolca, şimdilik) Gramer modu gizlenir
 document.getElementById("modeGrammar").hidden = !langHas("grammar");

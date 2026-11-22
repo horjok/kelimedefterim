@@ -25,23 +25,25 @@ LANGUAGES = {
     # İspanyolca (20 Kasım 2026, adım 2: çekirdek). Telaffuz İspanya aksanı (θ, ʝ), dil paketi backend/spanish.py.
     # Adım 3 (20 Kasım 2026): gramer müfredatı (web/data/gramer-es.json), video gramer modu ve Pekiştir (A1–C2).
     # Konulu kelime listeleri web/data/kelime-konulari-es.json; IELTS yalnızca İngilizcede.
+    # Sınav bölümü (22 Kasım 2026, "exam"): DELE B1/B2/C1 (backend/exams.py, web/sinav.html).
     "es": {
         "name": "İspanyolca",
         "native": "Español",
         "transcript": ["es", "es-ES", "es-419", "es-MX", "es-US"],
         "tts": "es-ES",
         "translate": "es",
-        "features": ["ipa", "grammar", "wordbank", "topics"],
+        "features": ["ipa", "grammar", "wordbank", "topics", "exam"],
     },
     # Almanca (21 Kasım 2026): İspanyolcayla aynı yol. Telaffuz Hochdeutsch (kural tabanlı, backend/german.py),
     # isimler büyük harfle; Pekiştir ve eş anlamlılarda artikel (der/die/das) Gemini denetiminden gelir.
+    # Sınav bölümü (22 Kasım 2026, "exam"): dijital TestDaF (backend/exams.py, web/sinav.html).
     "de": {
         "name": "Almanca",
         "native": "Deutsch",
         "transcript": ["de", "de-DE", "de-AT", "de-CH"],
         "tts": "de-DE",
         "translate": "de",
-        "features": ["ipa", "grammar", "wordbank", "topics"],
+        "features": ["ipa", "grammar", "wordbank", "topics", "exam"],
     },
 }
 

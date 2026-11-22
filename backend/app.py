@@ -14,6 +14,7 @@ Kelime Defteri Flask uygulaması.
 - /api/lesson?topic=<konu> ve /api/lesson/quiz : Gramer bölümü (lessons.py): konu anlatımı ve alıştırma.
 - /api/wordbank : Pekiştir sayfası için seviyeli kelime haznesi (wordbank.py).
 - /api/ielts/* : IELTS bölümü (ielts.py): Reading/Listening setleri, Writing konusu ve değerlendirmesi, Speaking soruları.
+- /api/exam/* : İngilizce dışındaki dillerin sınav bölümü (exams.py): Almancada TestDaF, İspanyolcada DELE.
 - /api/languages : öğrenilebilen diller (languages.py). Bütün /api/* istekleri ?lang= alır (yoksa İngilizce).
   Transkript, kelime listesi, çeviri, heceleme ve kelime araması dile göre çalışır; gramer, Pekiştir ve IELTS
   yalnızca dil kaydında o özellik varsa açılır (FEATURE_PATHS).
@@ -25,7 +26,7 @@ from urllib.error import HTTPError
 
 from flask import Flask, Response, abort, g, jsonify, request, send_from_directory
 
-from . import grammar as grammar_module, ielts, languages, lessons, songs, synonyms, tenses, wordbank
+from . import exams, grammar as grammar_module, ielts, languages, lessons, songs, synonyms, tenses, wordbank
 from .config import APP_PASSWORD, APP_PUBLIC, ON_VERCEL, WEB_DIR
 from .gemini import GeminiError
 from .grammar import GrammarError, analyze_grammar
@@ -34,6 +35,7 @@ from .transcripts import (
     PACKS,
     SONG_ID,
     TranscriptError,
+    cache_for,
     clean,
     extract_video_id,
     find_occurrences,
@@ -102,7 +104,7 @@ def error(message, status):
 
 # Bu yollar dil kaydında ilgili özellik yoksa kapalıdır (ör. İspanyolcada IELTS yok)
 FEATURE_PATHS = (("/api/grammar", "grammar"), ("/api/lesson", "grammar"), ("/api/wordbank", "wordbank"), ("/api/ielts", "ielts"),
-                 ("/api/tenses", "tenses"))
+                 ("/api/tenses", "tenses"), ("/api/exam", "exam"))
 
 
 @app.before_request
@@ -394,6 +396,74 @@ def ielts_videos():
     """Daha önce açılmış (transkripti kayıtlı) videolar: Listening için seçim listesi."""
     videos = [{"videoId": data["videoId"], "title": data.get("title", ""), "lines": len(data["lines"])}
               for data in transcript_cache.values() if not SONG_ID.match(data["videoId"])]  # şarkılar Listening'e girmez
+    return jsonify({"videos": sorted(videos, key=lambda video: video["title"].lower())})
+
+
+# ===== Sınav bölümü: TestDaF (de), DELE (es) =====
+
+def body_exam_level():
+    """Sınav seviyesi: TestDaF "TDN3" | "TDN4" | "TDN5", DELE "B1" | "B2" | "C1"; geçersizse exams.py varsayılanı."""
+    level = body_value("level", "")
+    return level if isinstance(level, str) else ""
+
+
+@app.post("/api/exam/reading")
+def exam_reading():
+    """Yeni okuma seti: {"level"}."""
+    return ielts_call(lambda: exams.make_reading(g.lang, body_exam_level()))
+
+
+@app.post("/api/exam/listening")
+def exam_listening():
+    """O dilde açılmış bir videonun transkriptinden dinleme soruları: {"url": youtube linki ya da video id, "level"}."""
+    def action():
+        video_id = extract_video_id(str(body_value("url")))
+        if not video_id:
+            raise GeminiError("Bu geçerli bir YouTube linki değil.", 400, "bad_request")
+        data = get_transcript(video_id, g.lang)
+        return exams.make_listening(g.lang, video_id, data.get("title", ""), data["lines"], body_exam_level())
+    return ielts_call(action)
+
+
+@app.post("/api/exam/writing-task")
+def exam_writing_task():
+    """Yazma görevi: {"level", "task": 1 | 2}."""
+    return ielts_call(lambda: exams.make_writing_task(g.lang, body_exam_level(), body_task()))
+
+
+@app.post("/api/exam/writing-review")
+def exam_writing_review():
+    """Yazılan metnin tahmini değerlendirmesi: {"level", "task", "prompt", "essay"}."""
+    return ielts_call(lambda: exams.review_writing(
+        g.lang, body_exam_level(), body_task(), body_value("prompt"), body_value("essay")))
+
+
+@app.post("/api/exam/speaking")
+def exam_speaking():
+    """Konuşma görevleri: {"level"}."""
+    return ielts_call(lambda: exams.make_speaking(g.lang, body_exam_level()))
+
+
+@app.get("/api/exam/sets")
+def exam_sets():
+    """Kayıtlı setler: ?kind=reading | listening (seçili dilin sınavı)."""
+    return jsonify({"sets": exams.list_sets(g.lang, request.args.get("kind", ""))})
+
+
+@app.get("/api/exam/set")
+def exam_set():
+    """Kayıtlı tek set: ?kind=&id=."""
+    data = exams.load_set(g.lang, request.args.get("kind", ""), request.args.get("id", ""))
+    if data is None:
+        return error("Set bulunamadı.", 404)
+    return jsonify(data)
+
+
+@app.get("/api/exam/videos")
+def exam_videos():
+    """Seçili dilde daha önce açılmış videolar: dinleme alıştırması için (şarkılar hariç)."""
+    videos = [{"videoId": data["videoId"], "title": data.get("title", ""), "lines": len(data["lines"])}
+              for data in list(cache_for(g.lang).values()) if not SONG_ID.match(data["videoId"])]
     return jsonify({"videos": sorted(videos, key=lambda video: video["title"].lower())})
 
 

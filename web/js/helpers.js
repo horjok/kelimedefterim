@@ -6,3 +6,78 @@ function show(id, value) {
         element.textContent = value;
     }
 }
+
+
+// ===== Erişilebilirlik ortakları (WCAG 2.2 AA) =====
+
+// Sekme kalıbı (WAI-ARIA APG): seçili sekmeye Tab ile gelinir, diğerlerine ← → Home End ile.
+// Kullanım: sekmeyi seçen kod aria-selected'ı yazdıktan sonra tabsRove(liste) çağırır;
+// başlangıçta bir kez tabsKeyboard(liste, sekme => aç(sekme)). Sınav, IELTS ve Video modları kullanır.
+function tabsRove(list) {
+    for (let tab of list.querySelectorAll('[role="tab"]')) {
+        tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
+    }
+}
+
+function tabsKeyboard(list, activate) {
+    list.addEventListener("keydown", function (event) {
+        let tabs = [...list.querySelectorAll('[role="tab"]')].filter((tab) => !tab.hidden);
+        let index = tabs.indexOf(document.activeElement);
+        if (index < 0) {
+            return;
+        }
+        let next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+        if (next === undefined) {
+            return;
+        }
+        event.preventDefault();
+        let tab = tabs[(next + tabs.length) % tabs.length];  // sondan sonra başa döner
+        activate(tab);
+        tabsRove(list);
+        tab.focus();
+    });
+}
+
+// Telefonda yana kayan sekme şeridi: seçili sekme ortaya gelir, gizli sekme olan kenar solar
+// (data-more="left|right", CSS .ielts-tabs[data-more] mask-image)
+function tabsIntoView(list, tab) {
+    if (list.scrollWidth > list.clientWidth) {
+        let box = list.getBoundingClientRect();
+        let rect = tab.getBoundingClientRect();
+        list.scrollLeft += (rect.left - box.left) - (box.width - rect.width) / 2;
+    }
+    tabsEdges(list);
+}
+
+function tabsEdges(list) {
+    let more = [];
+    if (list.scrollLeft > 2) {
+        more.push("left");
+    }
+    if (list.scrollLeft + list.clientWidth < list.scrollWidth - 2) {
+        more.push("right");
+    }
+    list.dataset.more = more.join(" ");
+}
+
+function tabsWatchEdges(list) {
+    list.addEventListener("scroll", function () { tabsEdges(list); }, { passive: true });
+    window.addEventListener("resize", function () { tabsEdges(list); });
+    tabsEdges(list);
+}
+
+// "İçeriğe atla" (WCAG 2.4.1; her sayfada <body>'nin ilk öğesi a.skip-link): odak sayfanın görünen ilk h2 başlığına taşınır.
+// Bağlantı adresi değiştirilmez: IELTS, Sınav ve Gramer sayfaları açık sekmeyi/konuyu adresteki #… ile tutar.
+document.addEventListener("click", function (event) {
+    let link = event.target instanceof Element ? event.target.closest(".skip-link") : null;
+    let main = document.querySelector("main");
+    if (!link || !main) {
+        return;
+    }
+    event.preventDefault();
+    let target = [...main.querySelectorAll("h2")].find((heading) => heading.getClientRects().length > 0) || main;
+    if (!target.hasAttribute("tabindex")) {
+        target.tabIndex = -1;
+    }
+    target.focus();
+});

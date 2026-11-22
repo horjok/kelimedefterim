@@ -1399,3 +1399,30 @@ button.tl-conv-name .tl-diagram { max-width: 110px; margin: 0 auto; }
     .tl-q-text { font-size: 17px; }
     .tl-entry { padding: 14px 16px; }
 }
+
+/* ===== Sınav sayfası: TestDaF (de) ve DELE (es) (sinav.js, sinav-practice.js; IELTS sınıflarını da kullanır) ===== */
+.exam-body[hidden] { display: none; }
+.exam-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.exam-level-label { font-weight: 700; color: var(--ink-soft); }
+.exam-term { margin: -4px 0 10px; font-style: italic; color: var(--ink-soft); }
+.exam-pass { color: var(--ok); }
+.exam-fail { color: var(--error); }
+.exam-extra { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
+.exam-extra .ielts-heard { flex-basis: 100%; }
+.chip.exam-task { display: inline-block; margin-bottom: 6px; color: var(--ink); background: var(--primary-soft); }
+.exam-source { margin: 8px 0 12px; padding: 12px 14px; border-left: 4px solid var(--secondary); border-radius: 0 12px 12px 0; background: var(--paper); font-size: 15px; line-height: 1.6; white-space: pre-line; }
+.exam-speaking-task { margin-bottom: 16px; }
+.exam-speaking-task .ielts-toolbar { margin: 10px 0 0; }
+#examRoadmapMessage { min-height: 1.4em; margin: 8px 0 0; font-size: 14px; }
+@media (pointer: coarse) {
+    .exam-speaking-task button.mini, .exam-extra button.mini, .exam-extra a.mini { min-height: 40px; }
+}
+
+/* ===== Erişilebilirlik ortakları (helpers.js; bütün sayfalar) ===== */
+/* "İçeriğe atla" (WCAG 2.4.1): her sayfada <body>'nin ilk öğesi; yalnızca klavye odağı gelince görünür */
+.skip-link { position: absolute; left: 12px; top: -80px; z-index: 100; padding: 10px 16px; border-radius: 10px; background: var(--primary); color: #FFFFFF; font-weight: 700; text-decoration: none; }
+.skip-link:focus { top: 12px; }
+/* Sekme şeridi (IELTS, Sınav) taşınca gizli sekme olan kenar solar (helpers.js tabsEdges → data-more) */
+.ielts-tabs[data-more="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.ielts-tabs[data-more="left"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.ielts-tabs[data-more="left right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }

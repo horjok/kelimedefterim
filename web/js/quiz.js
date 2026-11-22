@@ -1,8 +1,9 @@
 // ===== Ortak soru bileşeni: IELTS sayfası ve Gramer sayfası kullanır =====
 // - ieltsElement(tag, className, text): güvenli (textContent ile) element oluşturur.
 // - ieltsApi(path, body): sunucuya JSON isteği; hata olursa Türkçe mesajlı Error.
-// - ieltsRenderQuestions(container, questions, extra): soruları çizer ve kontrol eder.
+// - ieltsRenderQuestions(container, questions, extra, options): soruları çizer ve kontrol eder.
 //   Soru tipleri: "tfng" (True/False/Not Given), "choice" (çoktan seçmeli), "gap" (boşluk doldurma; "accept" = kabul edilen başka cevaplar).
+//   options.lang: soru ve şıkların dili (ör. "de"); ekran okuyucu doğru sesle okusun, açıklamalar Türkçe kalır.
 // Adlardaki "ielts" öneki tarihseldir (bileşen önce IELTS sayfası için yazıldı).
 
 function ieltsElement(tag, className, text) {
@@ -50,8 +51,11 @@ function ieltsApi(path, body) {
 
 // ===== Sorular =====
 
+let ieltsQuestionSeq = 0;  // soru metinlerine benzersiz id (şık grupları bununla adlanır)
+
 // Soruları çizer; { check() → { score, total } } döndürür. extra(question) kontrol sonrası eklenecek öğeyi verir.
-function ieltsRenderQuestions(container, questions, extra) {
+function ieltsRenderQuestions(container, questions, extra, options) {
+    let lang = options && options.lang ? options.lang : "";
     container.replaceChildren();
     let answers = questions.map(() => "");
     let cards = [];
@@ -60,6 +64,10 @@ function ieltsRenderQuestions(container, questions, extra) {
     questions.forEach(function (question, index) {
         let card = ieltsElement("div", "ielts-question");
         let head = ieltsElement("p", "ielts-question-text");
+        head.id = `ieltsQuestion${++ieltsQuestionSeq}`;
+        if (lang) {
+            head.lang = lang;
+        }
         head.appendChild(ieltsElement("span", "ielts-number", String(index + 1)));
 
         if (question.type === "gap") {
@@ -78,6 +86,11 @@ function ieltsRenderQuestions(container, questions, extra) {
             card.appendChild(head);
             let choices = question.type === "tfng" ? ["TRUE", "FALSE", "NOT GIVEN"] : question.options;
             let group = ieltsElement("div", question.type === "tfng" ? "segmented ielts-tfng" : "ielts-options");
+            group.setAttribute("role", "group");  // şıklar soru metniyle tek grup olarak okunur
+            group.setAttribute("aria-labelledby", head.id);
+            if (lang && question.type !== "tfng") {
+                group.lang = lang;
+            }
             choices.forEach(function (choice, choiceIndex) {
                 let label = question.type === "tfng" ? choice : `${IELTS_LETTERS[choiceIndex]}  ${choice}`;
                 let button = ieltsElement("button", question.type === "tfng" ? "" : "ielts-option", label);
@@ -128,7 +141,11 @@ function ieltsRenderQuestions(container, questions, extra) {
                 // Yalnızca vurgu işareti farklıysa (hablo / habló) yanlış sayılır ama bunu söyleriz: anlam değişebilir
                 let accentOnly = !right && answers[index].trim() && accepted.map(ieltsBare).includes(ieltsBare(answers[index]));
                 let verdict = right ? "✓ Doğru. " : accentOnly ? "✗ Vurgu işareti eksik ya da yanlış (´ anlamı değiştirebilir). " : (answers[index].trim() ? "✗ Yanlış. " : "✗ Boş. ");
-                line.append(verdict, "Cevap: ", ieltsElement("b", "", question.answer));
+                let answer = ieltsElement("b", "", question.answer);
+                if (lang) {
+                    answer.lang = lang;
+                }
+                line.append(verdict, "Cevap: ", answer);
                 feedback.appendChild(line);
                 if (question.explanation) {
                     feedback.appendChild(ieltsElement("p", "ielts-explanation", question.explanation));

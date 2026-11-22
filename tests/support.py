@@ -219,6 +219,8 @@ class FakeNet:
 
 def gemini_answer(prompt):
     """İsteme göre biçimi doğru bir yanıt üretir (gerçek modelin döndürdüğü şekilde)."""
+    if prompt.startswith("### EXAM"):        # sınav bölümü (backend/exams.py); genel "questions" dalından önce
+        return exam_answer(prompt)
     if "Check and repair each entry" in prompt:
         rows = prompt.split("example):\n", 1)[1].splitlines()
         words = []
@@ -271,6 +273,68 @@ def gemini_answer(prompt):
     return {}
 
 
+EXAM_PARAGRAPHS = {
+    "German": ["Viele Studierende arbeiten neben dem Studium in einem Café oder in einer Bibliothek.",
+               "Eine neue Umfrage zeigt, dass besonders Studierende in Großstädten hohe Mieten zahlen.",
+               "Die Hochschule plant deshalb ein Wohnheim mit dreihundert Zimmern am Stadtrand.",
+               "Kritiker sagen, dass der Weg zur Universität dann zu lang wird."],
+    "Spanish": ["Muchos estudiantes trabajan en una cafetería o en una biblioteca durante la carrera.",
+                "Una encuesta nueva muestra que los alquileres son muy altos en las grandes ciudades.",
+                "La universidad quiere construir una residencia con trescientas habitaciones.",
+                "Algunos críticos dicen que el camino hasta el campus será demasiado largo."],
+}
+EXAM_JUDGE = {"German": ["richtig", "falsch", "Text sagt dazu nichts"], "Spanish": ["verdadero", "falso", "el texto no lo dice"]}
+
+
+def exam_answer(prompt):
+    """Sınav istemlerine biçimi doğru yanıt; her birinde doğrulamada atılması gereken bir öğe de var."""
+    language = "German" if "in German" in prompt or "German text" in prompt or "TestDaF" in prompt else "Spanish"
+    if prompt.startswith("### EXAM READING SET"):
+        paragraphs = EXAM_PARAGRAPHS[language]
+        words = [paragraph.split()[2].strip(".,") for paragraph in paragraphs]
+        choice = [{"type": "choice", "task": "MC", "prompt": f"Frage {n}?", "options": ["eins", "zwei", "drei", "vier"],
+                   "answer": "zwei", "paragraph": n + 1, "explanation": "Metinde."} for n in range(4)]
+        judge = [{"type": "choice", "task": "Urteil", "prompt": f"Aussage {n}.", "options": EXAM_JUDGE[language],
+                  "answer": EXAM_JUDGE[language][n], "paragraph": 2, "explanation": "Metinde."} for n in range(3)]
+        gap = [{"type": "gap", "task": "Lücke", "prompt": f"Satz _____ {n}.", "answer": words[n], "paragraph": n + 1,
+                "explanation": "Metinde."} for n in range(3)]
+        gap.append({"type": "gap", "task": "Lücke", "prompt": "Satz _____.", "answer": "Raumschiff", "paragraph": 1,
+                    "explanation": "metinde yok: atılır"})
+        return {"title": "Wohnen im Studium", "paragraphs": paragraphs, "questions": choice + judge + gap}
+    if prompt.startswith("### EXAM LISTENING SET"):
+        rows = re.findall(r"^(\d+)\. (.+)$", prompt.split("Transcript:\n", 1)[1], flags=re.M)
+        gap = [{"type": "gap", "task": "Kurzantwort", "prompt": f"Notiz _____ {number}.", "answer": text.split()[1].strip(".,"),
+                "line": int(number), "explanation": "Duyuldu."} for number, text in rows[:5]]
+        choice = [{"type": "choice", "task": "MC", "prompt": f"Frage {number}?", "options": ["a", "b", "c"], "answer": "b",
+                   "line": int(number), "explanation": "Duyuldu."} for number, _ in rows[5:8]]
+        choice.append({"type": "choice", "prompt": "Satır yok", "options": ["a", "b", "c"], "answer": "a", "line": 999})
+        return {"questions": gap + choice}
+    if prompt.startswith("### EXAM WRITING TASK"):
+        data = {"title": "Titel", "situation": "Schreiben Sie einen Text über das Wohnen im Studium.",
+                "points": ["Punkt eins", "Punkt zwei", "Punkt drei"], "tr": "Öğrenci konutu hakkında yaz.",
+                "source": None, "chart": None}
+        if '"source": null' not in prompt:
+            data["source"] = " ".join(EXAM_PARAGRAPHS[language] * 2)
+        if '"chart": null' not in prompt:
+            data["chart"] = {"type": "bar", "title": "Mieten", "unit": "Euro", "labels": ["2015", "2020", "2025"],
+                             "series": [{"name": "Berlin", "values": [400, 500, 650]}, {"name": "Köln", "values": [380, 450, 560]}]}
+        return data
+    if prompt.startswith("### EXAM WRITING REVIEW"):
+        scale = int(re.search(r"from 0 to (\d+)", prompt).group(1))
+        names = re.findall(r'"(\w+)": \{"points"', prompt)
+        essay = prompt.split("<<<ANSWER\n", 1)[1].split("\nANSWER>>>", 1)[0]
+        points = [scale * 3 // 4, scale // 2, scale // 2 + 1, scale // 2][:len(names)]
+        return {"criteria": {name: {"points": value, "comment": f"{name} yorumu"} for name, value in zip(names, points)},
+                "strengths": ["Güçlü."], "improvements": ["Bağlaç çalış."],
+                "corrections": [{"original": " ".join(essay.split()[:4]), "better": "Besser.", "why": "Neden."},
+                                {"original": "Dieser Satz steht nicht im Text", "better": "x", "why": "uydurma: atılır"}]}
+    if prompt.startswith("### EXAM SPEAKING TASKS"):
+        count = 7 if "these 7 tasks" in prompt else int(re.search(r"Write exactly (\d+) tasks", prompt).group(1))
+        return {"tasks": [{"title": f"Tarea {n}", "situation": f"Situation {n}", "task": f"Aufgabe {n}",
+                           "material": "", "questions": ["¿Por qué?"], "tr": "Konuş."} for n in range(1, count + 1)]}
+    return {}
+
+
 # ----- 4. Sahte YouTube transkriptleri -----
 from youtube_transcript_api import (  # noqa: E402  (ortam ayarlandıktan sonra)
     FetchedTranscript, FetchedTranscriptSnippet, IpBlocked, TranscriptsDisabled)
@@ -298,6 +362,11 @@ VIDEOS = {
         "Das war echt awesome.",
     ]),
     "deTestVid02": ("de", ["Das Wetter ist heute schön.", "Wir wohnen in einer großen Straße."]),
+    # Sınav dinleme alıştırması için en az 8 satırlı videolar (tests/test_sinav.py)
+    "deTestVid03": ("de", [f"Satz {word} heute im Seminar." for word in
+                           ["Bibliothek", "Mensa", "Wohnheim", "Vorlesung", "Prüfung", "Semester", "Bahnhof", "Fahrrad", "Hörsaal"]]),
+    "esTestVid02": ("es", [f"Frase {word} hoy en clase." for word in
+                           ["biblioteca", "comedor", "residencia", "examen", "semestre", "estación", "bicicleta", "aula", "campus"]]),
 }
 
 
