@@ -165,12 +165,12 @@ mark {
 /* ===== Formlar ===== */
 .field { display: block; margin-bottom: 10px; }
 .field span { display: block; font-size: 13px; font-weight: 700; color: var(--ink-soft); margin-bottom: 4px; }
-input[type="text"] {
+input[type="text"], input[type="password"] {
     width: 100%; padding: 10px 12px;
     font: inherit; color: var(--ink);
     background: var(--paper); border: 1.5px solid var(--rule); border-radius: 10px;
 }
-input[type="text"]:focus { border-color: var(--ink); outline: none; }
+input[type="text"]:focus, input[type="password"]:focus { border-color: var(--ink); outline: none; }
 .inline-form { display: flex; gap: 8px; }
 .inline-form input { flex: 1; min-width: 0; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-soft); }
@@ -507,7 +507,7 @@ button.ghost { color: var(--ink); background: var(--ground); }
 .word-tools select { width: 100%; min-width: 0; }
 .word-info { margin: 10px 0 2px !important; font-size: 13px; font-weight: 700; color: var(--ink-soft); min-height: 1.3em; }
 .word-add-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-.word-add-form input[type="text"] { flex: 1 1 160px; width: auto; }
+.word-add-form input[type="text"], .word-add-form input[type="password"] { flex: 1 1 160px; width: auto; }
 #wordAddResult { min-height: 1.55em; }
 .saved-example { display: block; font-size: 13px; font-style: italic; color: var(--ink-soft); }
 .saved-due { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
@@ -751,11 +751,11 @@ input.dictation-slot:focus { outline-color: var(--primary); }
 .dict-ipa { font-family: "Segoe UI", "Lucida Sans Unicode", "Arial Unicode MS", system-ui, sans-serif; }
 
 /* Formlar */
-input[type="text"]:not(.dictation-slot), textarea.dictation-typed, .video-notes textarea {
+input[type="text"]:not(.dictation-slot), input[type="password"], textarea.dictation-typed, .video-notes textarea {
     min-height: 44px; border: 2px solid var(--rule); border-radius: 14px;
     transition: border-color 0.2s ease-out, box-shadow 0.2s ease-out;
 }
-input[type="text"]:not(.dictation-slot):focus, textarea.dictation-typed:focus, .video-notes textarea:focus {
+input[type="text"]:not(.dictation-slot):focus, input[type="password"]:focus, textarea.dictation-typed:focus, .video-notes textarea:focus {
     border-color: var(--primary); box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.18);
 }
 .study-deck select, .word-tools select { min-height: 44px; border-width: 2px; border-radius: 14px; }

@@ -180,11 +180,14 @@ Project → Settings → Environment Variables:
 
 | Değişken | Ne için |
 |---|---|
-| `APP_PASSWORD` | **Zorunlu.** Siteye giriş şifresi (tarayıcı sorar, kullanıcı adı önemsiz). Yoksa site 503 döner. Bilerek herkese açmak için `APP_PUBLIC=1`. |
+| `APP_PASSWORD` | Siteye giriş şifresi (tarayıcı sorar, kullanıcı adı önemsiz). Bu ya da `APP_PUBLIC=1` zorunlu: ikisi de yoksa site 503 döner. Bilerek herkese açmak için `APP_PUBLIC=1` (o zaman `RATE_LIMIT` ve `GEMINI_DAILY_LIMIT` maliyeti sınırlar). |
 | `GEMINI_API_KEY` | Gemini anahtarı (`gemini_key.txt` Vercel'e yüklenmez). |
 | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (ya da `KV_REST_API_URL` + `KV_REST_API_TOKEN`) | Önbelleklerin kalıcı olması için Upstash Redis. Yoksa önbellek her yeni sunucu kopyasında sıfırlanır. upstash.com'daki ücretsiz plan yeterli. |
 | `WEBSHARE_PROXY_USERNAME` + `WEBSHARE_PROXY_PASSWORD` ya da `YT_PROXY_URL` | İsteğe bağlı. YouTube Vercel'in IP'lerini engellediği için yeni videoların transkripti proxy olmadan büyük olasılıkla gelmez. |
 | `GEMINI_MODEL` | İsteğe bağlı model adı (varsayılan `gemini-flash-lite-latest`). |
+| `RATE_LIMIT` | İstek sınırı (ziyaretçi başına, maliyetli uçlarda; aşılınca 429). Vercel'de varsayılan olarak açık, yerelde kapalı; `0` kapatır, `1` yerelde de açar. |
+| `GEMINI_DAILY_LIMIT` | Bütün site için günlük Gemini çağrı bütçesi (varsayılan 500, `0` sınırsız). Dolunca yapay zekâ özellikleri ertesi güne kadar "sınır doldu" der. |
+| `RATE_LIMIT_PASS` | İsteğe bağlı muafiyet anahtarı (en az 16 karakter). Site sahibi `/anahtar.html` sayfasında bir kez girer; o tarayıcı istek sınırına ve günlük Gemini bütçesine takılmaz (anahtardan türetilen httponly çerez, 1 yıl). Anahtar değişince eski muafiyetler biter. |
 
 **Transkriptleri proxy'siz getirmek:** yerel sunucu da aynı Redis'e bağlanabilir. Proje köküne bir `.env.local` dosyası koy (`vercel env pull .env.local` ya da Upstash panelindeki iki satır). Yerel sunucu bu dosyayı kendiliğinden okur.
 Yerelde açtığın videonun transkripti Redis'e yazılır, Vercel'deki site de onu oradan açar. Yerelde biriken önbelleği tek seferde taşımak için: `python -m backend.storage upload`.
@@ -198,6 +201,7 @@ Yerelde açtığın videonun transkripti Redis'e yazılır, Vercel'deki site de 
 ├── backend/               Flask sunucusu
 │   ├── app.py             Uygulama ve /api/* uç noktaları; web/ klasörünü sunar
 │   ├── config.py          Yollar ve ayarlar, .env.local okuma
+│   ├── ratelimit.py       İstek sınırı (ziyaretçi başına), günlük Gemini bütçesi ve muafiyet anahtarı
 │   ├── languages.py       Öğrenilen diller kaydı (İngilizce, İspanyolca, Almanca)
 │   ├── spanish.py         İspanyolca paketi: IPA (İspanya aksanı), heceleme, yalın hâl, seviye, kelime listesi
 │   ├── german.py          Almanca paketi: IPA (Hochdeutsch), heceleme, yalın hâl, ß düzeltmeleri, seviye, kelime listesi

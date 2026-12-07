@@ -929,10 +929,16 @@ function dictationHint() {
         index = slots.findIndex((slot, slotIndex) => !dictationLocked[slotIndex]);
     }
     if (index < 0) return;
-    let expected = dictationAnswerNormalize(sentence.holes[index].word);
+    // İpucu kelimenin gerçek yazımından verilir (neue, español); karşılaştırma biçimi (neü, espanol) yalnızca
+    // yazılanın ne kadarının doğru olduğunu bulmak için kullanılır
+    let spelling = dictationNormalize(sentence.holes[index].word).replace(/[^\p{L}\p{N}']/gu, "");
     let current = dictationAnswerNormalize(slots[index].value);
-    let nextLength = Math.min(current.length + 1, expected.length);
-    slots[index].value = expected.slice(0, nextLength);
+    // Doğru yazılmış en uzun baş kısım; sondan aranır, çünkü "neu" ile "neue" ue → ü yüzünden farklı biçimlenir
+    let known = spelling.length;
+    while (known > 0 && !current.startsWith(dictationAnswerNormalize(spelling.slice(0, known)))) {
+        known--;
+    }
+    slots[index].value = spelling.slice(0, Math.min(known + 1, spelling.length));
     slots[index].classList.remove("wrong");
     dictationAnswers[index] = slots[index].value;
     dictationHinted[index] = true;

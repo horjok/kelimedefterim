@@ -26,7 +26,7 @@ from urllib.error import HTTPError
 
 from flask import Flask, Response, abort, g, jsonify, request, send_from_directory
 
-from . import exams, grammar as grammar_module, ielts, languages, lessons, songs, synonyms, tenses, wordbank
+from . import exams, grammar as grammar_module, ielts, languages, lessons, ratelimit, songs, synonyms, tenses, wordbank
 from .config import APP_PASSWORD, APP_PUBLIC, ON_VERCEL, WEB_DIR
 from .gemini import GeminiError
 from .grammar import GrammarError, analyze_grammar
@@ -123,12 +123,77 @@ def choose_language():
     return None
 
 
+def client_ip():
+    """Ziyaretçinin IP adresi. Vercel x-vercel-forwarded-for başlığını kendisi yazar (dışarıdan gelen değeri ezer);
+    yerelde başlıklara güvenilmez, bağlantının adresi kullanılır."""
+    if ON_VERCEL:
+        forwarded = request.headers.get("x-vercel-forwarded-for") or request.headers.get("x-forwarded-for") or ""
+        if forwarded.strip():
+            return forwarded.split(",")[0].strip()
+    return request.remote_addr or ""
+
+
+@app.before_request
+def limit_requests():
+    """Maliyetli API uçlarında ziyaretçi başına istek sınırı (backend/ratelimit.py; varsayılan yalnızca Vercel'de)."""
+    if not request.path.startswith("/api/"):
+        return None
+    if ratelimit.cookie_ok(request.cookies.get(ratelimit.PASS_COOKIE)):
+        g.rate_exempt = True  # site sahibinin tarayıcısı: sınır yok, günlük Gemini bütçesinden de düşmez
+        return None
+    body = request.get_json(silent=True) if request.method == "POST" and request.path == "/api/tenses" else None
+    group = ratelimit.group_of(request.method, request.path, request.args, body)
+    wait = ratelimit.check(group, client_ip()) if group else None
+    if wait is None:
+        return None
+    minutes = max(1, -(-wait // 60))
+    response = jsonify({"error": f"Çok sık istek gönderildi. {minutes} dakika sonra yeniden dene.", "code": "rate_limited"})
+    response.status_code = 429
+    response.headers["Retry-After"] = str(wait)
+    return response
+
+
+# Muafiyet anahtarı: site sahibi anahtar.html sayfasında RATE_LIMIT_PASS değerini bir kez girer, tarayıcısı çerez alır.
+
+@app.get("/api/pass")
+def pass_status():
+    return jsonify({"configured": ratelimit.pass_configured(), "exempt": bool(g.get("rate_exempt"))})
+
+
+@app.post("/api/pass")
+def pass_enter():
+    if not ratelimit.pass_configured():
+        return jsonify({"error": "Sunucuda muafiyet anahtarı tanımlı değil (RATE_LIMIT_PASS).", "code": "not_configured"}), 404
+    data = request.get_json(silent=True) or {}
+    if not ratelimit.pass_ok(data.get("key")):
+        return jsonify({"error": "Anahtar yanlış.", "code": "wrong_key"}), 403
+    response = jsonify({"exempt": True})
+    response.set_cookie(ratelimit.PASS_COOKIE, ratelimit.pass_token(ratelimit.PASS_KEY), max_age=ratelimit.PASS_COOKIE_AGE,
+                        httponly=True, secure=ON_VERCEL, samesite="Lax", path="/")
+    return response
+
+
+@app.delete("/api/pass")
+def pass_leave():
+    response = jsonify({"exempt": False})
+    response.delete_cookie(ratelimit.PASS_COOKIE, path="/", httponly=True, secure=ON_VERCEL, samesite="Lax")
+    return response
+
+
 @app.get("/api/languages")
 def language_list():
     return jsonify({"default": languages.DEFAULT, "languages": languages.public_list()})
 
 
 NOT_A_LINK = "Bu geçerli bir YouTube ya da Spotify şarkı linki değil."
+
+
+def youtube_id(url):
+    """Dinleme alıştırmaları için YouTube video id'si; ayrıştırılamayan metinde ("https://[") None (400)."""
+    try:
+        return extract_video_id(str(url))
+    except ValueError:
+        return None
 
 
 def source_id(url):
@@ -248,7 +313,11 @@ def song():
         except songs.SongError:
             raise songs.SongError("Spotify'dan şarkı bilgisi alınamadı.", 502)  # bulunamadı da ağ hatası da aynı
         if chosen is not None:
-            candidate = songs.fetch_lyrics(chosen)
+            # Seçilen söz bu şarkının adaylarından biri olmalı: rastgele bir LRCLIB kaydı herkesin gördüğü
+            # ortak önbellekteki sözlerin üstüne yazılamasın ("Başka söz seç" listesi de bu adaylardan gelir)
+            candidate = next((c for c in songs.find_lyrics(meta["title"]) if c["id"] == chosen), None)
+            if candidate is None:
+                raise songs.SongError("Bu sürüm için zaman damgalı söz bulunamadı.", 404)
         else:
             candidates = songs.find_lyrics(meta["title"])
             if not candidates:
@@ -343,7 +412,7 @@ def ielts_reading():
 def ielts_listening():
     """Bir videonun transkriptinden dinleme soruları: {"url": youtube linki ya da video id}."""
     def action():
-        video_id = extract_video_id(str(body_value("url")))
+        video_id = youtube_id(body_value("url"))
         if not video_id:
             raise GeminiError("Bu geçerli bir YouTube linki değil.", 400, "bad_request")
         data = get_transcript(video_id)
@@ -417,7 +486,7 @@ def exam_reading():
 def exam_listening():
     """O dilde açılmış bir videonun transkriptinden dinleme soruları: {"url": youtube linki ya da video id, "level"}."""
     def action():
-        video_id = extract_video_id(str(body_value("url")))
+        video_id = youtube_id(body_value("url"))
         if not video_id:
             raise GeminiError("Bu geçerli bir YouTube linki değil.", 400, "bad_request")
         data = get_transcript(video_id, g.lang)

@@ -142,6 +142,18 @@ class GeminiFailureTests(ApiTest):
         NET.gemini_mode = "timeout"
         self.assertEqual(self.get("/api/lesson", 503, topic="negation", lang="de")["code"], "timeout")
 
+    def test_tek_harfli_cevap_secenegin_kendisiyse_harf_sayilmaz(self):
+        from backend.ielts import clean_question
+        ask = lambda answer: clean_question({"type": "choice", "prompt": "I saw ___ cat.", "answer": answer,
+                                             "options": ["the", "an", "a"]}, None)["answer"]
+        self.assertEqual(ask("a"), "a")      # "a" artikeli: A şıkkı ("the") değil
+        self.assertEqual(ask("B"), "an")     # harf verilirse yine şıkka çevrilir
+        self.assertEqual(ask("C"), "a")
+
+    def test_kopan_baglanti_500_degil(self):
+        NET.gemini_mode = "disconnect"
+        self.assertEqual(self.post("/api/lesson/quiz", {"topic": "akkusativ"}, 502, lang="de")["code"], "network")
+
     def test_bozuk_json(self):
         NET.gemini_mode = "bad_json"
         self.assertEqual(self.get("/api/grammar", 502, url="deTestVid02", lang="de")["code"], "bad_json")

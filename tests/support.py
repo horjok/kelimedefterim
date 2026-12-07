@@ -10,6 +10,7 @@ değişkenlerini ve önbellekleri içe aktarılırken okur.
 """
 
 import atexit
+import http.client
 import io
 import json
 import os
@@ -127,7 +128,7 @@ class FakeNet:
         self.requests = []          # (adres, gövde metni)
         self.unexpected = []        # tanınmayan adresler
         self.gemini_prompts = []    # (model, istem, sistem talimatı)
-        self.gemini_mode = "ok"     # ok | quota | overloaded-main | bad_json | timeout
+        self.gemini_mode = "ok"     # ok | quota | overloaded-main | bad_json | timeout | disconnect
         self.translate_status = 0   # 0 = çalışır; 429/503 = Google hata döner
         self.wiktionary = {}        # kelime -> örnek cümle (yoksa 404)
         self.spotify_down = False   # True = Spotify oEmbed ağ hatası verir
@@ -213,6 +214,8 @@ class FakeNet:
             raise http_error(url, 503)
         if mode == "timeout":
             raise urllib.error.URLError(TimeoutError("timed out"))
+        if mode == "disconnect":    # yanıt okunurken kopan bağlantı: urllib bunu URLError'a sarmaz
+            raise http.client.RemoteDisconnected("Remote end closed connection without response")
         text = "bu JSON değil" if mode == "bad_json" else json.dumps(gemini_answer(prompt), ensure_ascii=False)
         return FakeResponse({"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": "STOP"}]})
 

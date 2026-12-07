@@ -64,6 +64,9 @@ class ListeningTests(ApiTest):
         self.assertIn("DELE C1, prueba de Comprensión auditiva", NET.gemini_prompts[0][1])
         self.assertEqual(self.post("/api/exam/listening", {"url": "deTestVid01"}, 400, lang="de")["code"], "too_short")
         self.assertEqual(self.post("/api/exam/listening", {"url": "bu bir link değil"}, 400, lang="de")["code"], "bad_request")
+        for link in ("https://[", "http://["):     # ayrıştırılamayan link 500 değil 400
+            self.assertEqual(self.post("/api/exam/listening", {"url": link}, 400, lang="de")["code"], "bad_request")
+            self.assertEqual(self.post("/api/ielts/listening", {"url": link}, 400)["code"], "bad_request")
 
 
 class WritingTests(ApiTest):
