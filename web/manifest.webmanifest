@@ -1,0 +1,18 @@
+{
+    "id": "/",
+    "name": "Kelime Defteri",
+    "short_name": "Kelime Defteri",
+    "description": "Videolardan ve şarkılardan İngilizce, İspanyolca ve Almanca kelime çalışma defteri.",
+    "lang": "tr",
+    "dir": "ltr",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "theme_color": "#4F46E5",
+    "background_color": "#EEF2FF",
+    "icons": [
+        { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

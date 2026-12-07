@@ -13,3 +13,8 @@ docs/
 
 # Entegrasyon testleri (sitede kullanılmıyor)
 tests/
+
+# Android uygulaması (Bubblewrap TWA projesi, imza anahtarı)
+android/
+*.keystore
+*.jks

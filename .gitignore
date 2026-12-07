@@ -21,3 +21,8 @@ _yedek/
 *.md
 !README.md
 .claude/
+
+# Android uygulaması (Bubblewrap TWA projesi; imza anahtarı burada durur, asla depoya girmez)
+android/
+*.keystore
+*.jks
