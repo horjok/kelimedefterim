@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<a class="skip-link" href="#icerik">İçeriğe atla</a>
 <div class="app">
     <aside class="sidebar">
         <h1 class="brand"><span class="brand-mark" aria-hidden="true">K</span> Kelime Defteri</h1>
@@ -23,10 +24,11 @@
             <a href="sozluk.html">Sözlük</a>
             <a href="gramer.html">Gramer</a>
             <a href="ielts.html">IELTS</a>
+            <a href="sinav.html">Sınav</a>
         </nav>
     </aside>
 
-    <main class="main">
+    <main class="main" id="icerik">
         <section id="today" class="section">
             <h2><mark>Bugün</mark></h2>
             <p class="section-hint">Bugün çalışacakların, günün kelimesi ve kaldığın videolar.</p>
@@ -41,6 +43,8 @@
 
             <!-- IELTS hedefi: yol haritası çıkarıldıysa görünür (saved.js renderTodayIelts) -->
             <a class="panel today-ielts" id="todayIelts" href="ielts.html#yol" hidden></a>
+            <!-- Zaman çizgisi tekrarı: yalnızca İngilizcede (saved.js renderTodayTenses) -->
+            <a class="panel today-ielts" id="todayTenses" href="gramer.html#zaman-cizgisi" hidden></a>
 
             <div class="tiles">
                 <div class="tile"><span class="tile-label">Bugün çalışılan</span><span class="tile-value" id="todayDone">0</span><span class="tile-sub">kart</span></div>
@@ -68,5 +72,5 @@
 <script src="js/course.js"></script>
 <script src="js/store.js"></script>
 <script src="js/saved.js"></script>
-gg</body>
+</body>
 </html>

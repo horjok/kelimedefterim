@@ -9,12 +9,14 @@ grammar.py (gramer konuları) ve ielts.py (IELTS alıştırmaları) bunu kullan�
   sıradaki model denenir.
 """
 
+import http.client
 import json
 import os
 import time
 import urllib.error
 import urllib.request
 
+from . import ratelimit
 from .config import KEY_FILE
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -52,6 +54,8 @@ def load_key():
 
 def call_gemini(prompt, key, model, temperature=0.2, system=""):
     """system: modelin rolünü belirleyen sistem talimatı (persona); boşsa gönderilmez."""
+    if not ratelimit.spend_gemini():  # herkese açık sitede bütün ziyaretçiler için günlük bütçe (backend/ratelimit.py)
+        raise GeminiError("Bugünkü yapay zekâ kullanım sınırı doldu. Yarın yeniden dene.", 503, "daily_limit")
     payload = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": temperature},
@@ -81,7 +85,9 @@ def call_gemini(prompt, key, model, temperature=0.2, system=""):
         if exc.code in (500, 503):
             raise GeminiError("Gemini şu an çok yoğun, yanıt veremedi. Bir iki dakika sonra yeniden dene.", 503, "overloaded")
         raise GeminiError(f"Gemini hata verdi (kod {exc.code}). {detail[:200]}".strip(), 502, "api_error")
-    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError, http.client.HTTPException) as exc:
+        # urllib yalnızca isteği gönderirken çıkan hataları URLError'a sarar; yanıt okunurken kopan bağlantı
+        # (RemoteDisconnected, ConnectionResetError, IncompleteRead) olduğu gibi gelir: ağ hatası sayılır
         reason = getattr(exc, "reason", exc)
         if isinstance(exc, TimeoutError) or isinstance(reason, TimeoutError) or "timed out" in str(reason):
             raise GeminiError("Gemini zamanında yanıt vermedi. Bir iki dakika sonra yeniden dene.", 503, "timeout")

@@ -34,9 +34,12 @@ function ieltsShowTab(name) {
     if (!IELTS_TABS.includes(name)) {
         name = "genel";
     }
-    for (let button of document.querySelectorAll("#ieltsTabs button")) {
+    let tabs = document.getElementById("ieltsTabs");
+    for (let button of tabs.querySelectorAll("button")) {
         button.setAttribute("aria-selected", button.dataset.tab === name ? "true" : "false");
     }
+    tabsRove(tabs);  // sekme kalıbı: helpers.js (ok tuşları başlangıçta bağlanır)
+    tabsIntoView(tabs, document.getElementById(`ieltsTab-${name}`));
     for (let panel of document.querySelectorAll(".ielts-panel")) {
         panel.hidden = panel.dataset.panel !== name;
     }
@@ -396,6 +399,8 @@ function ieltsRenderResults() {
 for (let button of document.querySelectorAll("#ieltsTabs button")) {
     button.addEventListener("click", function () { ieltsShowTab(button.dataset.tab); });
 }
+tabsKeyboard(document.getElementById("ieltsTabs"), function (tab) { ieltsShowTab(tab.dataset.tab); });
+tabsWatchEdges(document.getElementById("ieltsTabs"));
 for (let button of document.querySelectorAll("#ieltsModule button")) {
     button.addEventListener("click", function () { ieltsSetModule(button.dataset.module); });
 }

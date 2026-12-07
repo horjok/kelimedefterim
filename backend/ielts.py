@@ -181,9 +181,11 @@ def clean_question(item, source_text):
         options = [as_text(option, 200) for option in (item.get("options") or []) if as_text(option, 200)]
         if not 3 <= len(options) <= 5 or len(set(map(norm, options))) != len(options):
             return None
-        if len(answer) == 1 and answer.upper() in "ABCDE"[:len(options)]:  # harf verdiyse seçeneğe çevir
-            answer = options["ABCDE".index(answer.upper())]
         matches = [option for option in options if norm(option) == norm(answer)]
+        # Harf verdiyse seçeneğe çevir; ama cevap bir seçeneğin kendisiyse ("a" artikeli) harf sayılmaz
+        if not matches and len(answer) == 1 and answer.upper() in "ABCDE"[:len(options)]:
+            answer = options["ABCDE".index(answer.upper())]
+            matches = [answer]
         if not matches:
             return None
         question["options"] = options

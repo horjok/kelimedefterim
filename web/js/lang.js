@@ -6,7 +6,8 @@
 //   diğer diller önek alır ("es:savedWords"). Böylece mevcut veriye dokunulmaz, desteler birbirine karışmaz.
 // - apiUrl(yol): sunucu isteğine ?lang= ekler (sunucu tarafı: backend/languages.py).
 // - langTts(): tarayıcının sesli okuma dili ("en-US").
-// - langHas(özellik): seçili dilde bu bölüm var mı ("grammar", "wordbank", "ielts", "phrasal", "ipa").
+// - langHas(özellik): seçili dilde bu bölüm var mı ("grammar", "wordbank", "ielts", "exam", "phrasal", "ipa").
+// - exam: dilin sınav hazırlık bölümünün adı (sinav.html; menü bağlantısı bu adla yazılır). İngilizcede IELTS ayrı sayfadır.
 //   Olmayan bölümlerin menü bağlantıları gizlenir; sayfası doğrudan açılırsa bir açıklama görünür (langGatePage).
 // Yeni dil eklerken buradaki LANG_INFO ile backend/languages.py içindeki LANGUAGES aynı kodu taşımalı.
 
@@ -14,13 +15,15 @@ const LANG_DEFAULT = "en";
 const LANG_INFO = {
     // nameOf / nameOfAcc: "Bunun İngilizcesi", "İngilizcesini yaz" gibi ekli biçimler (ünlü uyumu dile göre)
     en: { name: "İngilizce", nameOf: "İngilizcesi", nameOfAcc: "İngilizcesini", native: "English", tts: "en-US",
-        features: ["ipa", "phrasal", "ielts", "grammar", "wordbank", "topics"] },
-    // İspanyolca: video, dikte, kelimeler, kartlar, sözlük, gramer, Pekiştir (A1–C2 + konulu listeler). IELTS yok.
+        features: ["ipa", "phrasal", "ielts", "grammar", "wordbank", "topics", "tenses"] },
+    // İspanyolca: video, dikte, kelimeler, kartlar, sözlük, gramer, Pekiştir (A1–C2 + konulu listeler). IELTS yok;
+    // sınav hazırlığı DELE (B1, B2, C1; 22 Kasım 2026).
     es: { name: "İspanyolca", nameOf: "İspanyolcası", nameOfAcc: "İspanyolcasını", native: "Español", tts: "es-ES",
-        features: ["ipa", "grammar", "wordbank", "topics"] },
+        features: ["ipa", "grammar", "wordbank", "topics", "exam"], exam: "DELE" },
     // Almanca (21 Kasım 2026): İspanyolcayla aynı bölümler. İsimler büyük harfle; artikel Pekiştir ve eş anlamlılarda.
+    // Sınav hazırlığı dijital TestDaF (22 Kasım 2026).
     de: { name: "Almanca", nameOf: "Almancası", nameOfAcc: "Almancasını", native: "Deutsch", tts: "de-DE",
-        features: ["ipa", "grammar", "wordbank", "topics"] },
+        features: ["ipa", "grammar", "wordbank", "topics", "exam"], exam: "TestDaF" },
 };
 
 // Büyük-küçük harfin anlam taşıdığı diller: kelime aranırken ve kaydedilirken küçük harfe çevrilmez (Almanca: Tisch)
@@ -31,7 +34,7 @@ function langWordCase(text) {
 }
 
 // Sayfa → gerektirdiği özellik (backend/app.py FEATURE_PATHS ile uyumlu)
-const LANG_PAGE_FEATURES = { "pekistir.html": "wordbank", "gramer.html": "grammar", "ielts.html": "ielts" };
+const LANG_PAGE_FEATURES = { "pekistir.html": "wordbank", "gramer.html": "grammar", "ielts.html": "ielts", "sinav.html": "exam" };
 
 function currentLang() {
     try {
@@ -82,15 +85,24 @@ function langHas(feature) {
 
 // Seçili dilde olmayan bölümler: menü bağlantısı gizlenir; o sayfadaysak içerik yerine açıklama görünür
 function langGatePage() {
+    let here = location.pathname.split("/").pop() || "index.html";
+    let exam = LANG_INFO[currentLang()].exam;
+    if (exam) {
+        document.querySelectorAll('.nav a[href="sinav.html"]').forEach(function (link) { link.textContent = exam; });
+    }
     for (let [page, feature] of Object.entries(LANG_PAGE_FEATURES)) {
         if (langHas(feature)) {
             continue;
         }
         document.querySelectorAll(`.nav a[href="${page}"]`).forEach(function (link) { link.hidden = true; });
-        let here = location.pathname.split("/").pop() || "index.html";
         let main = document.querySelector("main.main");
         if (here !== page || !main) {
             continue;
+        }
+        // İngilizcenin sınav sayfası IELTS'tir: sinav.html açılırsa oraya gidilir
+        if (page === "sinav.html" && langHas("ielts")) {
+            location.replace("ielts.html");
+            return;
         }
         for (let child of main.children) {
             child.hidden = true;

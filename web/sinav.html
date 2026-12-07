@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Sınav · Kelime Defteri</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#icerik">İçeriğe atla</a>
+<div class="app">
+    <aside class="sidebar">
+        <h1 class="brand"><span class="brand-mark" aria-hidden="true">K</span> Kelime Defteri</h1>
+        <nav class="nav" aria-label="Sayfalar">
+            <a href="index.html">Bugün</a>
+            <a href="kartlar.html">Kartlar</a>
+            <a href="kelimeler.html">Kelimeler</a>
+            <a href="pekistir.html">Pekiştir</a>
+            <a href="kitaplik.html">Kitaplık</a>
+            <a href="video.html">Video</a>
+            <a href="sozluk.html">Sözlük</a>
+            <a href="gramer.html">Gramer</a>
+            <a href="ielts.html">IELTS</a>
+            <a href="sinav.html" aria-current="page">Sınav</a>
+        </nav>
+    </aside>
+
+    <main class="main" id="icerik">
+        <!-- Almanca: dijital TestDaF, İspanyolca: DELE (B1, B2, C1). İçerik sinav-data.js, mantık sinav.js + sinav-practice.js -->
+        <section id="sinav" class="section">
+            <h2 tabindex="-1"><mark id="examTitle">Sınav</mark></h2>
+            <p class="section-hint" id="examHint"></p>
+
+            <div class="ielts-top exam-top">
+                <span class="exam-level-label" id="examLevelLabel">Seviye</span>
+                <div class="segmented" id="examLevel" role="group" aria-labelledby="examLevelLabel"></div>
+            </div>
+            <div class="ielts-tabs" id="examTabs" role="tablist" aria-label="Sınav bölümleri">
+                <!-- Sekme kalıbı (WAI-ARIA APG): seçili sekme Tab ile, diğerleri ← → Home End ile (helpers.js tabsKeyboard) -->
+                <button type="button" role="tab" id="examTab-genel" aria-controls="examPanel-genel" data-tab="genel" aria-selected="true">Genel bakış</button>
+                <button type="button" role="tab" id="examTab-taktik" aria-controls="examPanel-taktik" data-tab="taktik" aria-selected="false" tabindex="-1">Taktikler</button>
+                <button type="button" role="tab" id="examTab-yol" aria-controls="examPanel-yol" data-tab="yol" aria-selected="false" tabindex="-1">Yol haritası</button>
+                <button type="button" role="tab" id="examTab-gramer" aria-controls="examPanel-gramer" data-tab="gramer" aria-selected="false" tabindex="-1">Gramer</button>
+                <button type="button" role="tab" id="examTab-okuma" aria-controls="examPanel-okuma" data-tab="okuma" aria-selected="false" tabindex="-1">Okuma</button>
+                <button type="button" role="tab" id="examTab-dinleme" aria-controls="examPanel-dinleme" data-tab="dinleme" aria-selected="false" tabindex="-1">Dinleme</button>
+                <button type="button" role="tab" id="examTab-yazma" aria-controls="examPanel-yazma" data-tab="yazma" aria-selected="false" tabindex="-1">Yazma</button>
+                <button type="button" role="tab" id="examTab-konusma" aria-controls="examPanel-konusma" data-tab="konusma" aria-selected="false" tabindex="-1">Konuşma</button>
+            </div>
+
+            <!-- 1. Genel bakış -->
+            <div class="ielts-panel exam-panel" data-panel="genel" role="tabpanel" id="examPanel-genel" aria-labelledby="examTab-genel">
+                <article class="panel">
+                    <h3 id="examFull"></h3>
+                    <ul class="ielts-list" id="examFacts"></ul>
+                </article>
+                <div class="ielts-sections" id="examSections"></div>
+
+                <article class="panel">
+                    <h3>Puan hesaplayıcı</h3>
+                    <p id="examCalcNote"></p>
+                    <div class="ielts-calc" id="examCalc"></div>
+                    <p class="lab-note">Bu bir hesap aracıdır; sınav sonucunu yalnızca sınavı yapan kurum verir.</p>
+                </article>
+
+                <article class="panel">
+                    <h3>Nasıl puanlanır?</h3>
+                    <ul class="ielts-list" id="examScoring"></ul>
+                    <p class="lab-note" id="examSource"></p>
+                </article>
+            </div>
+
+            <!-- 2. Taktikler -->
+            <div class="ielts-panel exam-panel" data-panel="taktik" role="tabpanel" id="examPanel-taktik" aria-labelledby="examTab-taktik" hidden>
+                <div id="examTactics"></div>
+            </div>
+
+            <!-- 3. Yol haritası -->
+            <div class="ielts-panel exam-panel" data-panel="yol" role="tabpanel" id="examPanel-yol" aria-labelledby="examTab-yol" hidden>
+                <article class="panel">
+                    <h3>Hedefin</h3>
+                    <form id="examRoadmapForm" class="ielts-form">
+                        <label class="field"><span>Şu anki seviyen (tahmini)</span><select id="examRoadmapCurrent"></select></label>
+                        <label class="field"><span>Hedefin</span><select id="examRoadmapTarget"></select></label>
+                        <label class="field"><span>Sınav tarihi</span><input type="date" id="examRoadmapDate" aria-describedby="examRoadmapMessage"></label>
+                        <label class="field"><span>Günlük çalışma süresi</span>
+                            <select id="examRoadmapMinutes">
+                                <option value="30">30 dakika</option>
+                                <option value="60" selected>1 saat</option>
+                                <option value="90">1,5 saat</option>
+                                <option value="120">2 saat</option>
+                                <option value="180">3 saat</option>
+                            </select>
+                        </label>
+                        <label class="field"><span>En zayıf bölümün</span>
+                            <select id="examRoadmapWeak">
+                                <option value="">Bilmiyorum</option>
+                                <option value="reading">Okuma</option>
+                                <option value="listening">Dinleme</option>
+                                <option value="writing">Yazma</option>
+                                <option value="speaking">Konuşma</option>
+                            </select>
+                        </label>
+                        <button type="submit">Yol haritamı çıkar</button>
+                    </form>
+                    <p class="lab-note">Şu anki seviyeni bilmiyorsan Okuma sekmesinde bir set çöz ve Yazma sekmesinde bir metin yazıp değerlendir; çıkan tahminleri kullan.</p>
+                    <p id="examRoadmapMessage" role="status"></p>
+                </article>
+
+                <div id="examRoadmapSummary"></div>
+                <div id="examRoadmapWeeks"></div>
+
+                <article class="panel">
+                    <h3>Son çalışmaların</h3>
+                    <div id="examResults"></div>
+                </article>
+            </div>
+
+            <!-- 4. Gramer tekrarı -->
+            <div class="ielts-panel exam-panel" data-panel="gramer" role="tabpanel" id="examPanel-gramer" aria-labelledby="examTab-gramer" hidden>
+                <article class="panel">
+                    <h3>Gramer tekrarı</h3>
+                    <p id="examGramIntro">Yazma ve konuşmada dil bilgisi doğrudan puanlanır. Aşağıdaki konular bu sınavda en çok puan getiren ya da kaybettiren yapılardır: bir konu seç, özeti oku, sonra alıştırma çöz.</p>
+                    <div class="ielts-gram-grid" id="examGramTopics"></div>
+                </article>
+                <article class="panel" id="examGramDetail" hidden></article>
+                <article class="panel" id="examGramPractice" hidden>
+                    <div class="ielts-toolbar">
+                        <button type="button" id="examGramNew">Alıştırma üret</button>
+                        <a class="mini" id="examGramLesson" href="gramer.html">Ayrıntılı anlatım ↗</a>
+                    </div>
+                    <p class="transcript-hint" id="examGramStatus" role="status"></p>
+                    <div id="examGramBody" hidden>
+                        <div id="examGramQuestions"></div>
+                        <div class="ielts-actions">
+                            <button type="button" id="examGramCheck">Kontrol et</button>
+                            <span class="ielts-score" id="examGramScore"></span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <!-- 5. Okuma -->
+            <div class="ielts-panel exam-panel" data-panel="okuma" role="tabpanel" id="examPanel-okuma" aria-labelledby="examTab-okuma" hidden>
+                <article class="panel">
+                    <div class="ielts-toolbar">
+                        <button type="button" id="examReadingNew">Yeni metin üret</button>
+                        <label class="study-deck">Önceki setler <select id="examReadingOld"><option value="">Seç…</option></select></label>
+                        <span class="ielts-timer" id="examReadingTimer" role="timer" data-label="Okuma süresi" hidden>20:00</span>
+                    </div>
+                    <p class="lab-note">Metin ve sorular üstte seçtiğin seviyeye göre yazılır. Sorular yapay zekâ (Gemini) üretimidir; gerçek sınav soruları değildir ve hata içerebilir. Gerçek sınavda birden çok metin ve daha çok görev türü vardır; burada tek metin için 20 dakika verilir.</p>
+                    <p class="transcript-hint" id="examReadingStatus" role="status"></p>
+                </article>
+                <div class="ielts-reading exam-body" id="examReadingBody" hidden>
+                    <article class="panel ielts-passage" id="examReadingPassage"></article>
+                    <article class="panel">
+                        <div id="examReadingQuestions"></div>
+                        <div class="ielts-actions">
+                            <button type="button" id="examReadingCheck">Kontrol et</button>
+                            <span class="ielts-score" id="examReadingScore"></span>
+                        </div>
+                    </article>
+                </div>
+            </div>
+
+            <!-- 6. Dinleme -->
+            <div class="ielts-panel exam-panel" data-panel="dinleme" role="tabpanel" id="examPanel-dinleme" aria-labelledby="examTab-dinleme" hidden>
+                <article class="panel">
+                    <div class="ielts-toolbar">
+                        <label class="study-deck">Video <select id="examListeningVideo"><option value="">Seç…</option></select></label>
+                        <button type="button" id="examListeningNew">Soruları üret</button>
+                        <label class="study-deck">Önceki setler <select id="examListeningOld"><option value="">Seç…</option></select></label>
+                    </div>
+                    <p class="lab-note" id="examListeningNote">Listede yalnızca Video sayfasında bu dilde daha önce açtığın videolar çıkar. Sorular yapay zekâ üretimidir. Sınavdaki gibi çalışmak için videoyu bir kez, durdurmadan dinle ve cevapları dinlerken yaz.</p>
+                    <p class="transcript-hint" id="examListeningStatus" role="status"></p>
+                </article>
+                <div class="ielts-reading exam-body" id="examListeningBody" hidden>
+                    <article class="panel">
+                        <div class="player-box"><div id="examListeningPlayer"></div></div>
+                        <p class="lab-note" id="examListeningCover"></p>
+                    </article>
+                    <article class="panel">
+                        <div id="examListeningQuestions"></div>
+                        <div class="ielts-actions">
+                            <button type="button" id="examListeningCheck">Kontrol et</button>
+                            <span class="ielts-score" id="examListeningScore"></span>
+                        </div>
+                    </article>
+                </div>
+            </div>
+
+            <!-- 7. Yazma -->
+            <div class="ielts-panel exam-panel" data-panel="yazma" role="tabpanel" id="examPanel-yazma" aria-labelledby="examTab-yazma" hidden>
+                <article class="panel">
+                    <div class="ielts-toolbar">
+                        <div class="segmented" id="examWritingTask" role="group" aria-label="Görev">
+                            <button type="button" data-task="1" aria-pressed="true">Görev 1</button>
+                            <button type="button" data-task="2" aria-pressed="false">Görev 2</button>
+                        </div>
+                        <button type="button" id="examWritingNew">Görev üret</button>
+                        <span class="ielts-timer" id="examWritingTimer" role="timer" data-label="Yazma süresi">30:00</span>
+                        <button type="button" class="mini" id="examWritingTimerToggle">Süreyi başlat</button>
+                    </div>
+                    <p class="transcript-hint" id="examWritingStatus" role="status"></p>
+                    <div class="ielts-prompt exam-body" id="examWritingPrompt" hidden></div>
+                    <label class="field"><span>Cevabın</span>
+                        <textarea class="dictation-typed ielts-essay" id="examWritingEssay" rows="14" placeholder="Önce bir görev üret ya da kendi konunu çalışıyorsan doğrudan yazmaya başla."></textarea>
+                    </label>
+                    <div class="ielts-actions">
+                        <span class="ielts-words" id="examWritingWords">0 kelime</span>
+                        <button type="button" id="examWritingReview">Değerlendir</button>
+                    </div>
+                    <p class="lab-note">Değerlendirme yapay zekâ tahminidir, resmi puan değildir; ölçütler uygulamanın kendi ölçütleridir ve gerçek değerlendiricinin puanından farklı olabilir. Görev başına süre uygulamanın önerisidir. Taslağın bu tarayıcıda kendiliğinden kaydedilir.</p>
+                </article>
+                <article class="panel exam-body" id="examWritingResult" hidden></article>
+            </div>
+
+            <!-- 8. Konuşma -->
+            <div class="ielts-panel exam-panel" data-panel="konusma" role="tabpanel" id="examPanel-konusma" aria-labelledby="examTab-konusma" hidden>
+                <article class="panel">
+                    <div class="ielts-toolbar">
+                        <button type="button" id="examSpeakingNew">Görevleri üret</button>
+                        <button type="button" class="mini" id="examSpeakingRecord">● Kendini kaydet</button>
+                        <button type="button" class="mini" id="examSpeakingPlayback" disabled>▶ Kaydımı dinle</button>
+                        <span class="ielts-timer" id="examSpeakingTimer" role="timer" data-label="Konuşma sayacı">0:00</span>
+                    </div>
+                    <p class="lab-note" id="examSpeakingNote">Görevler yapay zekâ üretimidir. Kaydın yalnızca bu tarayıcıda durur, hiçbir yere gönderilmez. Konuşman yapay zekâyla puanlanmaz; kaydını dinleyip aşağıdaki listeye göre kendin değerlendir.</p>
+                    <p class="transcript-hint" id="examSpeakingStatus" role="status"></p>
+                </article>
+                <div class="exam-body" id="examSpeakingBody" hidden>
+                    <div id="examSpeakingTasks"></div>
+                    <article class="panel">
+                        <h3>Kendini değerlendir</h3>
+                        <ul class="ielts-list ielts-checks" id="examSpeakingChecks"></ul>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="js/helpers.js"></script>
+<script src="js/lang.js"></script>
+<script src="js/course.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/sinav-data.js"></script>
+<script src="js/sinav.js"></script>
+<script src="js/sinav-practice.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>

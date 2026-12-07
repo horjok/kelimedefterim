@@ -98,6 +98,7 @@ class SongUnitTests(ApiTest):
 
 
 SP1 = "https://open.spotify.com/track/aaaaaaaaaaaaaaaaaaaaa1"
+SP2 = "https://open.spotify.com/track/aaaaaaaaaaaaaaaaaaaaa2"   # iki sanatçı, iki farklı söz (9011, 9012)
 
 
 class SongApiTests(ApiTest):
@@ -141,28 +142,34 @@ class SongApiTests(ApiTest):
         self.assertEqual(chosen["lrclibId"], data["candidates"][1]["id"])
 
     def test_baska_soz_secimi_ustune_yazar(self):
-        first = self.get("/api/song", url=SP1, duration=200.0)
-        vocab_before = self.get("/api/vocab", url=SP1)
-        other = [c for c in self.get("/api/song", url="https://open.spotify.com/track/aaaaaaaaaaaaaaaaaaaaa2",
-                                     duration=1)["candidates"]][0]
-        again = self.get("/api/song", url=SP1, lyrics=other["id"])
+        first = self.get("/api/song", url=SP2, lyrics=9011)
+        vocab_before = self.get("/api/vocab", url=SP2)
+        again = self.get("/api/song", url=SP2, lyrics=9012)              # aynı şarkının öteki adayı
         self.assertNotEqual(again["lines"][0]["text"], first["lines"][0]["text"])
-        self.assertEqual(self.cached("transcripts/sp_aaaaaaaaaaaaaaaaaaaaa1.json")["lrclibId"], other["id"])
-        self.assertNotEqual(self.get("/api/vocab", url=SP1), vocab_before)   # eski kelime listesi kalmadı
+        self.assertEqual(self.cached("transcripts/sp_aaaaaaaaaaaaaaaaaaaaa2.json")["lrclibId"], 9012)
+        self.assertNotEqual(self.get("/api/vocab", url=SP2), vocab_before)   # eski kelime listesi kalmadı
+
+    def test_baska_sarkinin_sozu_secilemez(self):
+        # lyrics= yalnızca bu şarkının LRCLIB adaylarından biri olabilir: ortak önbellek başka sözle ezilmesin
+        first = self.get("/api/song", url=SP1, duration=200.0)
+        self.assertEqual(self.get("/api/song", 404, url=SP1, lyrics=9011)["error"],
+                         "Bu sürüm için zaman damgalı söz bulunamadı.")
+        self.assertEqual(self.cached("transcripts/sp_aaaaaaaaaaaaaaaaaaaaa1.json")["lrclibId"], first["lrclibId"])
+        self.assertEqual(self.get("/api/song", url=SP1)["lines"], first["lines"])
 
     def test_baska_soz_secimi_kayitli_gramer_analizini_siler(self):
-        key = "sp:aaaaaaaaaaaaaaaaaaaaa1"
-        self.get("/api/song", url=SP1, duration=200.0)
-        self.assertTrue(self.get("/api/grammar", url=SP1)["topics"])
+        key = "sp:aaaaaaaaaaaaaaaaaaaaa2"
+        self.get("/api/song", url=SP2, lyrics=9011)
+        self.assertTrue(self.get("/api/grammar", url=SP2)["topics"])
         self.assertIn(key, self.cached("grammar.json") or {})      # analiz depoya yazıldı
         asked = len(NET.gemini_prompts)
         self.assertGreater(asked, 0)
-        self.get("/api/grammar", url=SP1)                          # ikinci istek önbellekten: yeni Gemini çağrısı yok
+        self.get("/api/grammar", url=SP2)                          # ikinci istek önbellekten: yeni Gemini çağrısı yok
         self.assertEqual(len(NET.gemini_prompts), asked)
 
-        self.get("/api/song", url=SP1, lyrics=9011)                # aynı şarkı, başka söz
+        self.get("/api/song", url=SP2, lyrics=9012)                # aynı şarkı, başka söz
         self.assertNotIn(key, self.cached("grammar.json") or {})   # eski analiz depodan silindi
-        self.assertTrue(self.get("/api/grammar", url=SP1)["topics"])
+        self.assertTrue(self.get("/api/grammar", url=SP2)["topics"])
         self.assertGreater(len(NET.gemini_prompts), asked)         # yeni söz için yeniden Gemini'ye soruldu
 
     def test_choose_onbellegi_atlar_ve_aday_listesi_doner(self):

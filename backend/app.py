@@ -14,6 +14,7 @@ Kelime Defteri Flask uygulaması.
 - /api/lesson?topic=<konu> ve /api/lesson/quiz : Gramer bölümü (lessons.py): konu anlatımı ve alıştırma.
 - /api/wordbank : Pekiştir sayfası için seviyeli kelime haznesi (wordbank.py).
 - /api/ielts/* : IELTS bölümü (ielts.py): Reading/Listening setleri, Writing konusu ve değerlendirmesi, Speaking soruları.
+- /api/exam/* : İngilizce dışındaki dillerin sınav bölümü (exams.py): Almancada TestDaF, İspanyolcada DELE.
 - /api/languages : öğrenilebilen diller (languages.py). Bütün /api/* istekleri ?lang= alır (yoksa İngilizce).
   Transkript, kelime listesi, çeviri, heceleme ve kelime araması dile göre çalışır; gramer, Pekiştir ve IELTS
   yalnızca dil kaydında o özellik varsa açılır (FEATURE_PATHS).
@@ -25,7 +26,7 @@ from urllib.error import HTTPError
 
 from flask import Flask, Response, abort, g, jsonify, request, send_from_directory
 
-from . import grammar as grammar_module, ielts, languages, lessons, songs, synonyms, wordbank
+from . import exams, grammar as grammar_module, ielts, languages, lessons, ratelimit, songs, synonyms, tenses, wordbank
 from .config import APP_PASSWORD, APP_PUBLIC, ON_VERCEL, WEB_DIR
 from .gemini import GeminiError
 from .grammar import GrammarError, analyze_grammar
@@ -34,6 +35,7 @@ from .transcripts import (
     PACKS,
     SONG_ID,
     TranscriptError,
+    cache_for,
     clean,
     extract_video_id,
     find_occurrences,
@@ -101,7 +103,8 @@ def error(message, status):
 
 
 # Bu yollar dil kaydında ilgili özellik yoksa kapalıdır (ör. İspanyolcada IELTS yok)
-FEATURE_PATHS = (("/api/grammar", "grammar"), ("/api/lesson", "grammar"), ("/api/wordbank", "wordbank"), ("/api/ielts", "ielts"))
+FEATURE_PATHS = (("/api/grammar", "grammar"), ("/api/lesson", "grammar"), ("/api/wordbank", "wordbank"), ("/api/ielts", "ielts"),
+                 ("/api/tenses", "tenses"), ("/api/exam", "exam"))
 
 
 @app.before_request
@@ -120,12 +123,77 @@ def choose_language():
     return None
 
 
+def client_ip():
+    """Ziyaretçinin IP adresi. Vercel x-vercel-forwarded-for başlığını kendisi yazar (dışarıdan gelen değeri ezer);
+    yerelde başlıklara güvenilmez, bağlantının adresi kullanılır."""
+    if ON_VERCEL:
+        forwarded = request.headers.get("x-vercel-forwarded-for") or request.headers.get("x-forwarded-for") or ""
+        if forwarded.strip():
+            return forwarded.split(",")[0].strip()
+    return request.remote_addr or ""
+
+
+@app.before_request
+def limit_requests():
+    """Maliyetli API uçlarında ziyaretçi başına istek sınırı (backend/ratelimit.py; varsayılan yalnızca Vercel'de)."""
+    if not request.path.startswith("/api/"):
+        return None
+    if ratelimit.cookie_ok(request.cookies.get(ratelimit.PASS_COOKIE)):
+        g.rate_exempt = True  # site sahibinin tarayıcısı: sınır yok, günlük Gemini bütçesinden de düşmez
+        return None
+    body = request.get_json(silent=True) if request.method == "POST" and request.path == "/api/tenses" else None
+    group = ratelimit.group_of(request.method, request.path, request.args, body)
+    wait = ratelimit.check(group, client_ip()) if group else None
+    if wait is None:
+        return None
+    minutes = max(1, -(-wait // 60))
+    response = jsonify({"error": f"Çok sık istek gönderildi. {minutes} dakika sonra yeniden dene.", "code": "rate_limited"})
+    response.status_code = 429
+    response.headers["Retry-After"] = str(wait)
+    return response
+
+
+# Muafiyet anahtarı: site sahibi anahtar.html sayfasında RATE_LIMIT_PASS değerini bir kez girer, tarayıcısı çerez alır.
+
+@app.get("/api/pass")
+def pass_status():
+    return jsonify({"configured": ratelimit.pass_configured(), "exempt": bool(g.get("rate_exempt"))})
+
+
+@app.post("/api/pass")
+def pass_enter():
+    if not ratelimit.pass_configured():
+        return jsonify({"error": "Sunucuda muafiyet anahtarı tanımlı değil (RATE_LIMIT_PASS).", "code": "not_configured"}), 404
+    data = request.get_json(silent=True) or {}
+    if not ratelimit.pass_ok(data.get("key")):
+        return jsonify({"error": "Anahtar yanlış.", "code": "wrong_key"}), 403
+    response = jsonify({"exempt": True})
+    response.set_cookie(ratelimit.PASS_COOKIE, ratelimit.pass_token(ratelimit.PASS_KEY), max_age=ratelimit.PASS_COOKIE_AGE,
+                        httponly=True, secure=ON_VERCEL, samesite="Lax", path="/")
+    return response
+
+
+@app.delete("/api/pass")
+def pass_leave():
+    response = jsonify({"exempt": False})
+    response.delete_cookie(ratelimit.PASS_COOKIE, path="/", httponly=True, secure=ON_VERCEL, samesite="Lax")
+    return response
+
+
 @app.get("/api/languages")
 def language_list():
     return jsonify({"default": languages.DEFAULT, "languages": languages.public_list()})
 
 
 NOT_A_LINK = "Bu geçerli bir YouTube ya da Spotify şarkı linki değil."
+
+
+def youtube_id(url):
+    """Dinleme alıştırmaları için YouTube video id'si; ayrıştırılamayan metinde ("https://[") None (400)."""
+    try:
+        return extract_video_id(str(url))
+    except ValueError:
+        return None
 
 
 def source_id(url):
@@ -245,7 +313,11 @@ def song():
         except songs.SongError:
             raise songs.SongError("Spotify'dan şarkı bilgisi alınamadı.", 502)  # bulunamadı da ağ hatası da aynı
         if chosen is not None:
-            candidate = songs.fetch_lyrics(chosen)
+            # Seçilen söz bu şarkının adaylarından biri olmalı: rastgele bir LRCLIB kaydı herkesin gördüğü
+            # ortak önbellekteki sözlerin üstüne yazılamasın ("Başka söz seç" listesi de bu adaylardan gelir)
+            candidate = next((c for c in songs.find_lyrics(meta["title"]) if c["id"] == chosen), None)
+            if candidate is None:
+                raise songs.SongError("Bu sürüm için zaman damgalı söz bulunamadı.", 404)
         else:
             candidates = songs.find_lyrics(meta["title"])
             if not candidates:
@@ -340,7 +412,7 @@ def ielts_reading():
 def ielts_listening():
     """Bir videonun transkriptinden dinleme soruları: {"url": youtube linki ya da video id}."""
     def action():
-        video_id = extract_video_id(str(body_value("url")))
+        video_id = youtube_id(body_value("url"))
         if not video_id:
             raise GeminiError("Bu geçerli bir YouTube linki değil.", 400, "bad_request")
         data = get_transcript(video_id)
@@ -396,6 +468,74 @@ def ielts_videos():
     return jsonify({"videos": sorted(videos, key=lambda video: video["title"].lower())})
 
 
+# ===== Sınav bölümü: TestDaF (de), DELE (es) =====
+
+def body_exam_level():
+    """Sınav seviyesi: TestDaF "TDN3" | "TDN4" | "TDN5", DELE "B1" | "B2" | "C1"; geçersizse exams.py varsayılanı."""
+    level = body_value("level", "")
+    return level if isinstance(level, str) else ""
+
+
+@app.post("/api/exam/reading")
+def exam_reading():
+    """Yeni okuma seti: {"level"}."""
+    return ielts_call(lambda: exams.make_reading(g.lang, body_exam_level()))
+
+
+@app.post("/api/exam/listening")
+def exam_listening():
+    """O dilde açılmış bir videonun transkriptinden dinleme soruları: {"url": youtube linki ya da video id, "level"}."""
+    def action():
+        video_id = youtube_id(body_value("url"))
+        if not video_id:
+            raise GeminiError("Bu geçerli bir YouTube linki değil.", 400, "bad_request")
+        data = get_transcript(video_id, g.lang)
+        return exams.make_listening(g.lang, video_id, data.get("title", ""), data["lines"], body_exam_level())
+    return ielts_call(action)
+
+
+@app.post("/api/exam/writing-task")
+def exam_writing_task():
+    """Yazma görevi: {"level", "task": 1 | 2}."""
+    return ielts_call(lambda: exams.make_writing_task(g.lang, body_exam_level(), body_task()))
+
+
+@app.post("/api/exam/writing-review")
+def exam_writing_review():
+    """Yazılan metnin tahmini değerlendirmesi: {"level", "task", "prompt", "essay"}."""
+    return ielts_call(lambda: exams.review_writing(
+        g.lang, body_exam_level(), body_task(), body_value("prompt"), body_value("essay")))
+
+
+@app.post("/api/exam/speaking")
+def exam_speaking():
+    """Konuşma görevleri: {"level"}."""
+    return ielts_call(lambda: exams.make_speaking(g.lang, body_exam_level()))
+
+
+@app.get("/api/exam/sets")
+def exam_sets():
+    """Kayıtlı setler: ?kind=reading | listening (seçili dilin sınavı)."""
+    return jsonify({"sets": exams.list_sets(g.lang, request.args.get("kind", ""))})
+
+
+@app.get("/api/exam/set")
+def exam_set():
+    """Kayıtlı tek set: ?kind=&id=."""
+    data = exams.load_set(g.lang, request.args.get("kind", ""), request.args.get("id", ""))
+    if data is None:
+        return error("Set bulunamadı.", 404)
+    return jsonify(data)
+
+
+@app.get("/api/exam/videos")
+def exam_videos():
+    """Seçili dilde daha önce açılmış videolar: dinleme alıştırması için (şarkılar hariç)."""
+    videos = [{"videoId": data["videoId"], "title": data.get("title", ""), "lines": len(data["lines"])}
+              for data in list(cache_for(g.lang).values()) if not SONG_ID.match(data["videoId"])]
+    return jsonify({"videos": sorted(videos, key=lambda video: video["title"].lower())})
+
+
 # ===== Gramer bölümü (genel İngilizce) =====
 
 @app.get("/api/lesson")
@@ -408,6 +548,20 @@ def lesson():
 def lesson_quiz():
     """Konunun alıştırması: {"topic": anahtar}."""
     return ielts_call(lambda: lessons.make_quiz(str(body_value("topic")), g.lang))
+
+
+# ===== Zaman çizgisi: cümle dönüştürücü (yalnızca İngilizce) =====
+
+@app.post("/api/tenses")
+def tense_convert():
+    """Cümlenin 12 zamandaki hâlleri: {"sentence": metin, "ai": false}. Önce kurallar (anında);
+    kural çözemezse {"supported": false, "reason"} döner. "ai": true → Gemini (önbellekli)."""
+    sentence = str(body_value("sentence"))[:400]
+    if not sentence.strip():
+        return error("Dönüştürülecek bir cümle yaz.", 400)
+    if body_value("ai", False) is True:
+        return ielts_call(lambda: tenses.convert_ai(sentence))
+    return jsonify(tenses.convert(sentence))
 
 
 # ===== Eş anlamlılar (Kartlar, Kelimeler, Sözlük) =====

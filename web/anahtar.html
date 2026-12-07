@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <title>Muafiyet anahtarı · Kelime Defteri</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#icerik">İçeriğe atla</a>
+<div class="app">
+    <aside class="sidebar">
+        <h1 class="brand"><span class="brand-mark" aria-hidden="true">K</span> Kelime Defteri</h1>
+        <nav class="nav" aria-label="Sayfalar">
+            <a href="index.html">Bugün</a>
+            <a href="kartlar.html">Kartlar</a>
+            <a href="kelimeler.html">Kelimeler</a>
+            <a href="pekistir.html">Pekiştir</a>
+            <a href="kitaplik.html">Kitaplık</a>
+            <a href="video.html">Video</a>
+            <a href="sozluk.html">Sözlük</a>
+            <a href="gramer.html">Gramer</a>
+            <a href="ielts.html">IELTS</a>
+            <a href="sinav.html">Sınav</a>
+        </nav>
+    </aside>
+
+    <main class="main" id="icerik">
+        <section class="section">
+            <h2><mark>Muafiyet anahtarı</mark></h2>
+            <p class="section-hint">Site sahibi için: anahtarı bu tarayıcıda bir kez gir, istek sınırına ve günlük yapay zekâ sınırına takılma.</p>
+
+            <!-- Sunucu RATE_LIMIT_PASS ile karşılaştırır, doğruysa httponly bir çerez yazar (backend/ratelimit.py) -->
+            <article class="panel">
+                <h3>Bu tarayıcı</h3>
+                <p id="passStatus" role="status">Durum okunuyor…</p>
+                <form id="passForm" class="word-add-form" hidden>
+                    <input type="password" id="passKey" aria-label="Muafiyet anahtarı" placeholder="Anahtar" autocomplete="current-password" required>
+                    <button type="submit">Bu tarayıcıyı muaf tut</button>
+                </form>
+                <p id="passMessage" role="alert"></p>
+                <button type="button" id="passLeave" class="ghost" hidden>Muafiyeti kaldır</button>
+            </article>
+
+            <article class="panel">
+                <h3>Nasıl çalışır?</h3>
+                <p>Anahtar Vercel'deki <code>RATE_LIMIT_PASS</code> ortam değişkenidir. Sunucu anahtarı saklamaz ve tarayıcıya yazmaz; tarayıcıya yalnızca anahtardan türetilmiş, JavaScript'in okuyamadığı bir çerez verir.</p>
+                <p>Çerez bir yıl geçerlidir. Anahtarı Vercel'de değiştirirsen bütün eski muafiyetler biter. Başka bir tarayıcıda ya da gizli pencerede anahtarı yeniden girmen gerekir.</p>
+            </article>
+        </section>
+    </main>
+</div>
+
+<script src="js/helpers.js"></script>
+<script src="js/lang.js"></script>
+<script src="js/course.js"></script>
+<script src="js/anahtar.js"></script>
+</body>
+</html>

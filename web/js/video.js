@@ -152,6 +152,7 @@ async function showVideo(videoId) {
             }
         });
         player = youtubePlayer;
+        linkedStart = 0;  // ?t= yalnızca bağlantıyla açılan ilk videoda geçerli
     } else {
         player = youtubePlayer;
         player.cueVideoById(videoId);
@@ -556,7 +557,7 @@ function renderShadowCard(force) {
         let box = document.createElement("span");
         box.className = "w";
         let text = document.createElement("span");
-        let plain = word.text.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
+        let plain = word.text.toLowerCase().replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "");  // está, über da kırpılmaz
         text.className = basicForms.has(plain) || !word.ipa ? "w-text soft" : "w-text";
         text.textContent = word.text;
         box.appendChild(text);
@@ -727,7 +728,8 @@ document.addEventListener("keydown", function (event) {
         return;
     }
     let target = event.target;
-    if (target.closest("input, textarea, select") || target.isContentEditable) {
+    // Mod sekmesindeyken ← → sekmeler arasında gezer (helpers.js tabsKeyboard), cümle değiştirmez
+    if (target.closest('input, textarea, select, [role="tab"]') || target.isContentEditable) {
         return;
     }
     if (event.key === "ArrowLeft") {
@@ -817,6 +819,7 @@ function setMode(name, scroll) {
     document.querySelectorAll(".mode").forEach(function (button) {
         button.setAttribute("aria-selected", button.dataset.mode === name);
     });
+    tabsRove(document.querySelector(".modes"));  // sekme kalıbı (helpers.js): seçili moda Tab, diğerlerine ← →
     document.getElementById("transcript").scrollTop = 0;
     try { localStorage.setItem("videoMode", name); } catch (error) { }
 
@@ -840,6 +843,7 @@ function setMode(name, scroll) {
 document.querySelectorAll(".mode").forEach(function (button) {
     button.addEventListener("click", function () { setMode(button.dataset.mode, true); });
 });
+tabsKeyboard(document.querySelector(".modes"), function (tab) { setMode(tab.dataset.mode, true); });
 
 // Seçili dilde video gramer analizi yoksa (İspanyolca, şimdilik) Gramer modu gizlenir
 document.getElementById("modeGrammar").hidden = !langHas("grammar");
@@ -1245,9 +1249,6 @@ function loadTranscript(url) {
 
     let request = ++transcriptRequest;
     button.disabled = true;
-    if (typeof dictationReset === "function") {
-        dictationReset();
-    }
     setStatus("Transkript getiriliyor...", "");
 
     fetchJson(apiUrl(`/api/transcript?url=${encodeURIComponent(url)}`))
@@ -1263,6 +1264,10 @@ function loadTranscript(url) {
             songData = null;
             songLink = "";
             showPlayerKind("youtube");  // açık bir şarkı varsa oynatıcısı hemen kapanır
+            // Dikte yalnızca yeni transkript gelince sıfırlanır: istek başarısız olursa ekrandaki videonun diktesi kalır
+            if (typeof dictationReset === "function") {
+                dictationReset();
+            }
             applyTranscript(data, url);
             showVideo(data.videoId);
             applySongUi();
@@ -1274,6 +1279,7 @@ function loadTranscript(url) {
             if (request !== transcriptRequest) {
                 return;
             }
+            linkedStart = 0;  // bağlantıdaki video açılamadı: elle açılan sonraki video o saniyeden başlamasın
             setStatus(requestErrorMessage(error), "error");
             console.error("Transkript hatası:", error);
         })
