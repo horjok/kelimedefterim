@@ -93,3 +93,35 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
         });
     });
 }
+
+// Tema tercihi bütün dillerde ortaktır; sistem seçimi CSS medya sorgusunu izler.
+function themeRead() {
+    try { let value = localStorage.getItem("theme"); return ["light", "dark", "system"].includes(value) ? value : "system"; }
+    catch (error) { return "system"; }
+}
+function themeApply(value) {
+    if (value === "light" || value === "dark") document.documentElement.dataset.theme = value;
+    else delete document.documentElement.dataset.theme;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+        let dark = meta.media.includes("dark");
+        meta.content = value === "system" ? (dark ? "#101524" : "#4F46E5") : (value === "dark" ? "#101524" : "#4F46E5");
+    });
+}
+function themeRenderPicker() {
+    let brand = document.querySelector(".sidebar .brand");
+    if (!brand) return;
+    let label = document.createElement("label"); label.className = "theme-picker";
+    let caption = document.createElement("span"); caption.textContent = "Tema";
+    let select = document.createElement("select"); select.id = "themeSelect"; select.setAttribute("aria-label", "Tema");
+    [["system", "Sistem"], ["light", "Açık"], ["dark", "Karanlık"]].forEach(function (entry) {
+        let option = document.createElement("option"); option.value = entry[0]; option.textContent = entry[1]; select.appendChild(option);
+    });
+    select.value = themeRead();
+    select.addEventListener("change", function () {
+        try { localStorage.setItem("theme", select.value); } catch (error) {}
+        themeApply(select.value);
+    });
+    label.append(caption, select); brand.after(label);
+    themeApply(select.value);
+}
+themeRenderPicker();

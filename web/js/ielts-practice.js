@@ -279,7 +279,7 @@ document.getElementById("listeningCheck").addEventListener("click", function () 
 
 // ===== Writing =====
 
-const WRITING_COLORS = ["#4F46E5", "#16A34A", "#D97706", "#DB2777"];
+const WRITING_COLORS = ["var(--primary)", "var(--chart-green)", "var(--chart-orange)", "var(--chart-pink)"];
 let writingTask = 2;
 let writingData = null;  // sunucudan gelen konu
 let writingTimer = ieltsTimer(document.getElementById("writingTimer"), 40 * 60, function () {
@@ -294,7 +294,8 @@ function writingMinimum() {
 function writingSvg(tag, attributes, text) {
     let element = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (let name in attributes) {
-        element.setAttribute(name, attributes[name]);
+        if ((name === "fill" || name === "stroke") && String(attributes[name]).startsWith("var(")) element.style[name] = attributes[name];
+        else element.setAttribute(name, attributes[name]);
     }
     if (text !== undefined) {
         element.textContent = text;
@@ -315,12 +316,12 @@ function writingChart(chart) {
     let svg = writingSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": chart.title });
     for (let value = 0; value <= ceiling + 1e-9; value += ticks) {
         let y = top + plotH - (value / ceiling) * plotH;
-        svg.appendChild(writingSvg("line", { x1: left, x2: width - right, y1: y, y2: y, stroke: "#C7D2FE", "stroke-width": 1 }));
-        svg.appendChild(writingSvg("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": 11, fill: "#475569" }, String(Math.round(value * 100) / 100)));
+        svg.appendChild(writingSvg("line", { x1: left, x2: width - right, y1: y, y2: y, stroke: "var(--rule)", "stroke-width": 1 }));
+        svg.appendChild(writingSvg("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": 11, fill: "var(--ink-soft)" }, String(Math.round(value * 100) / 100)));
     }
     let band = plotW / chart.labels.length;
     chart.labels.forEach(function (label, index) {
-        svg.appendChild(writingSvg("text", { x: left + band * (index + 0.5), y: height - 12, "text-anchor": "middle", "font-size": 12, fill: "#312E81" }, label));
+        svg.appendChild(writingSvg("text", { x: left + band * (index + 0.5), y: height - 12, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, label));
     });
     chart.series.forEach(function (series, seriesIndex) {
         let color = WRITING_COLORS[seriesIndex % WRITING_COLORS.length];

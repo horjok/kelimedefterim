@@ -488,11 +488,13 @@ function dictYouglishFetch() {
 // widget.js yüklenince bu adı çağırır (YouGlish API'sinin kuralı)
 function onYouglishAPIReady() {
     dictYouglishLoading = false;
+    let themeColors = getComputedStyle(document.documentElement);
+    let themeColor = (name) => themeColors.getPropertyValue(name).trim();
     dictYouglishWidget = new YG.Widget("dictYouglish", {
         components: 4 + 8 + 16 + 64,  // başlık + altyazı + hız + kontrol düğmeleri
         captionSize: 22,
-        backgroundColor: "#FFFFFF", titleColor: "#312E81", textColor: "#475569",
-        captionColor: "#312E81", linkColor: "#4F46E5", markerColor: "#FACC15", queryColor: "#4F46E5",
+        backgroundColor: themeColor("--paper"), titleColor: themeColor("--ink"), textColor: themeColor("--ink-soft"),
+        captionColor: themeColor("--ink"), linkColor: themeColor("--primary"), markerColor: themeColor("--marker"), queryColor: themeColor("--primary"),
         events: {
             onFetchDone: function (event) {
                 if (event.totalResult === 0) {

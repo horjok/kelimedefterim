@@ -32,6 +32,13 @@ class ManifestTests(ApiTest):
         self.assertIn("--primary: #4F46E5;", css)
         self.assertIn("--ground: #EEF2FF;", css)
 
+    def test_karanlik_paleti(self):
+        css = (WEB_DIR / "css" / "style.css").read_text(encoding="utf-8")
+        self.assertIn(':root[data-theme="dark"]', css)
+        self.assertIn('@media (prefers-color-scheme: dark)', css)
+        self.assertIn(':root:not([data-theme="light"])', css)
+        self.assertIn('--ground: #101524;', css)
+
     def test_simgeler(self):
         response = self.client.get("/manifest.webmanifest")  # static_json kullanılmaz: tür application/manifest+json
         data = response.get_json(force=True)
@@ -55,7 +62,10 @@ class ManifestTests(ApiTest):
             html = (WEB_DIR / page).read_text(encoding="utf-8")
             head = html.split("</head>")[0]
             self.assertRegex(head, r'<link rel="manifest" href="manifest\.webmanifest" crossorigin="use-credentials">', page)
-            self.assertIn('<meta name="theme-color" content="#4F46E5">', head, page)
+            self.assertIn('<meta name="theme-color" content="#4F46E5" media="(prefers-color-scheme: light)">', head, page)
+            self.assertIn('<meta name="theme-color" content="#101524" media="(prefers-color-scheme: dark)">', head, page)
+            self.assertEqual(len(re.findall(r'<meta name="theme-color"', head)), 2, page)
+            self.assertLess(head.index('localStorage.getItem("theme")'), head.index('href="css/style.css"'), page)
             # service worker kaydı helpers.js içinde: her sayfada ilk yüklenen betik o olmalı
             scripts = re.findall(r'<script src="([^"]+)"', html)
             self.assertEqual(scripts[0], "js/helpers.js", page)
