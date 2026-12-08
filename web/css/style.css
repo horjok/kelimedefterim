@@ -1552,7 +1552,31 @@ button.tl-conv-name .tl-diagram { max-width: 110px; margin: 0 auto; }
 .ielts-tabs[data-more="left"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
 .ielts-tabs[data-more="left right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 
-/* Dil ve tema seçimleri dar ekranda marka yanında, geniş ekranda alt alta yer alır. */
-.theme-picker { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-weight: 700; color: var(--ink-soft); }
-.theme-picker select { min-height: 44px; min-width: 0; flex: 1 1 auto; border-radius: 12px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; padding: 0 10px; }
-@media (max-width: 959px) { .sidebar { flex-wrap: wrap; } .lang-picker { margin-left: auto; } .theme-picker { margin: 0; } .theme-picker span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .theme-picker select { min-height: 40px; } }
+/* Tema düğmesi (helpers.js themeRenderToggle): geniş ekranda sol menünün altında, dar ekranda üst çubukta dil seçiminin yanında.
+   Simge SVG maske, rengini düğmenin yazı renginden alır; data-icon geçilecek temayı gösterir (moon → karanlık, sun → açık). */
+.theme-toggle {
+    display: grid; place-items: center; flex: none;
+    width: 44px; height: 44px; padding: 0;
+    border: 2px solid var(--rule); border-radius: 14px;
+    background: var(--paper); color: var(--ink); box-shadow: none; cursor: pointer;
+}
+.theme-toggle:hover { background: var(--primary-soft); transform: none; }
+.theme-toggle::before {
+    content: ""; width: 22px; height: 22px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.theme-toggle[data-icon="sun"]::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4.2' fill='black'/%3E%3Cpath d='M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4.2' fill='black'/%3E%3Cpath d='M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6'/%3E%3C/svg%3E");
+}
+@media (min-width: 960px) { .theme-toggle { margin-top: auto; } }
+@media (max-width: 959px) {
+    /* Marka, dil seçimi ve tema düğmesi tek satırda kalsın (375 px telefonda üst çubuk alçak kalır) */
+    .sidebar { flex-wrap: nowrap; gap: 8px; padding-left: 12px; padding-right: 12px; }
+    .lang-picker { margin-left: auto; min-width: 0; flex: 0 1 auto; }
+    .lang-picker select { min-width: 104px; width: 100%; }
+    .theme-toggle { width: 40px; height: 40px; margin-left: auto; }
+    .lang-picker ~ .theme-toggle { margin-left: 0; }
+}
+@media (max-width: 400px) { .brand { font-size: 18px; gap: 8px; } }

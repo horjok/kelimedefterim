@@ -94,7 +94,7 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
     });
 }
 
-// Tema tercihi bütün dillerde ortaktır; sistem seçimi CSS medya sorgusunu izler.
+// Tema tercihi bütün dillerde ortaktır. Seçilmemişse ("system") CSS medya sorgusu sistemi izler.
 function themeRead() {
     try { let value = localStorage.getItem("theme"); return ["light", "dark", "system"].includes(value) ? value : "system"; }
     catch (error) { return "system"; }
@@ -107,21 +107,40 @@ function themeApply(value) {
         meta.content = value === "system" ? (dark ? "#101524" : "#4F46E5") : (value === "dark" ? "#101524" : "#4F46E5");
     });
 }
-function themeRenderPicker() {
-    let brand = document.querySelector(".sidebar .brand");
-    if (!brand) return;
-    let label = document.createElement("label"); label.className = "theme-picker";
-    let caption = document.createElement("span"); caption.textContent = "Tema";
-    let select = document.createElement("select"); select.id = "themeSelect"; select.setAttribute("aria-label", "Tema");
-    [["system", "Sistem"], ["light", "Açık"], ["dark", "Karanlık"]].forEach(function (entry) {
-        let option = document.createElement("option"); option.value = entry[0]; option.textContent = entry[1]; select.appendChild(option);
-    });
-    select.value = themeRead();
-    select.addEventListener("change", function () {
-        try { localStorage.setItem("theme", select.value); } catch (error) {}
-        themeApply(select.value);
-    });
-    label.append(caption, select); brand.after(label);
-    themeApply(select.value);
+// O an görünen tema: seçilmişse o, seçilmemişse sistemin tercihi
+function themeEffective() {
+    let value = themeRead();
+    if (value === "light" || value === "dark") return value;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
-themeRenderPicker();
+// Menünün altındaki simge düğmesi: basınca açık ↔ karanlık. Simge geçilecek temayı gösterir (ay → karanlığa, güneş → açığa).
+function themePaintToggle(button) {
+    let dark = themeEffective() === "dark";
+    let label = dark ? "Açık temaya geç" : "Karanlık temaya geç";
+    button.dataset.icon = dark ? "sun" : "moon";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+}
+function themeRenderToggle() {
+    let sidebar = document.querySelector(".sidebar");
+    if (!sidebar) return;
+    let button = document.createElement("button");
+    button.type = "button"; button.id = "themeToggle"; button.className = "theme-toggle";
+    button.addEventListener("click", function () {
+        let next = themeEffective() === "dark" ? "light" : "dark";
+        try { localStorage.setItem("theme", next); } catch (error) {}
+        themeApply(next);
+        themePaintToggle(button);
+    });
+    sidebar.appendChild(button);
+    themeApply(themeRead());
+    themePaintToggle(button);
+    // Tema seçilmemişse (sistem) işletim sistemi değişince simge de değişsin
+    if (window.matchMedia) {
+        let query = window.matchMedia("(prefers-color-scheme: dark)");
+        let repaint = function () { if (themeRead() === "system") themePaintToggle(button); };
+        if (query.addEventListener) query.addEventListener("change", repaint);
+        else if (query.addListener) query.addListener(repaint);
+    }
+}
+themeRenderToggle();
