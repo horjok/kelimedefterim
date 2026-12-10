@@ -3,7 +3,7 @@
 //       4 aşama: Anlam (çoktan seçmeli, iki yönlü) · Telaffuz (dinle, seç) · Yazım (harf yerleştir) · Cümle (boşluk doldur).
 //       Yanlış cevaplanan kelime aynı aşamanın sonunda yeniden sorulur. Sonunda kelimeler kartlara eklenir (store.js).
 // Kelimeler: POST /api/wordbank { level, count, exclude, topic } (backend/wordbank.py; level "PV" = phrasal verb'ler)
-// ya da "Defterim" = kayıtlı kelimeler ve phrasal verb'ler.
+// ya da yerel kaynaklar: "Defterim" ve "Aradıklarım".
 // Ortak parçalar quiz.js içinde: ieltsElement, ieltsApi, ieltsNorm.
 // localStorage: "pekistir:level", "pekistir:known" { seviye: [bilinen kelimeler] }, "pekistir:stats" { rounds, words }.
 
@@ -19,6 +19,7 @@ const PK_STAGES = [
 let pkLevel = "B1";
 let pkTopic = "";      // kelime konusu anahtarı; boş = karışık (seviyenin bütün kelimeleri)
 let pkTopics = [];     // data/kelime-konulari.json: [{ key, tr, words: { B1: [], B2: [], C1: [] } }]
+let pkTopicsRequested = false;
 const PK_LIST = "liste";  // konu seçimindeki özel değer: içe aktarılmış kendi kelime listen
 const PK_PHRASAL = "PV";  // seviye düğmesindeki özel değer: phrasal verb'ler (backend/phrasal_verbs.py)
 let pkList = {};       // GET /api/wordbank/sources: { name, levels: { B2: adet, C1: adet } }
@@ -108,8 +109,13 @@ function pkLevelTopics() {
     return pkTopics.filter((topic) => topic.words && Array.isArray(topic.words[pkLevel]) && topic.words[pkLevel].length > 0);
 }
 
-// Geçerli konu: seçili konu bu seviyede yoksa (A1, A2, C2, Defterim) boş döner; seçim yine de saklı kalır
+function pkIsLocalSource() {
+    return pkLevel === "defter" || pkLevel === "aradiklarim";
+}
+
+// Geçerli konu bu seviyede yoksa boş döner; seçim yine de saklı kalır.
 function pkActiveTopic() {
+    if (pkIsLocalSource()) return "";
     if (pkTopic === PK_LIST) {
         return pkListCount() > 0 ? PK_LIST : "";
     }
@@ -125,7 +131,7 @@ function pkListCount() {
 function pkPaintTopics() {
     let topics = pkLevelTopics();
     let select = document.getElementById("pkTopic");
-    document.getElementById("pkTopicRow").hidden = topics.length === 0 && pkListCount() === 0;
+    document.getElementById("pkTopicRow").hidden = pkIsLocalSource() || (topics.length === 0 && pkListCount() === 0);
     select.replaceChildren();
     let all = ieltsElement("option", "", "Karışık (bütün kelimeler)");
     all.value = "";
@@ -149,9 +155,11 @@ function pkPaintStart() {
     }
     pkPaintTopics();
     let note = document.getElementById("pkLevelNote");
-    if (pkLevel === "defter") {
-        let count = savedAll().filter((entry) => entry.tr).length;
-        note.textContent = `Defterindeki ${count} kelimeden bilmediklerini seçersin. En az ${PK_NEEDED} kelime gerekir.`;
+    if (pkIsLocalSource()) {
+        let source = pkLevel === "aradiklarim"
+            ? `Sözlükte aradığın ${pkSearchLog().length} kelimeden (anlamı olanlar)`
+            : `Defterindeki ${savedAll().filter((entry) => entry.tr).length} kelimeden`;
+        note.textContent = `${source} bilmediklerini seçersin. En az ${PK_NEEDED} kelime gerekir.`;
     } else if (pkLevel === PK_PHRASAL) {
         let known = pkKnownList().length;
         // Anlamlar backend/phrasal_verbs.py'de elle yazıldı; örnek sözlükten, yoksa Gemini yazar (wordbank.py)
@@ -175,6 +183,7 @@ function pkPaintStart() {
     let stats = pkRead("pekistir:stats", {});
     document.getElementById("pkStats").textContent = stats.rounds
         ? `Şimdiye kadar ${stats.rounds} tur · ${stats.words} kelime pekiştirdin` : "";
+    pkLoadTopics();
 }
 
 function pkFromSaved(entry) {
@@ -184,12 +193,30 @@ function pkFromSaved(entry) {
     };
 }
 
-// Havuzu doldurur: hazneden ya da defterden. Promise döndürür.
+function pkSearchLog() {
+    let log = pkRead("dictLog", {});
+    return log && typeof log === "object" && !Array.isArray(log)
+        ? Object.entries(log).filter(([word, entry]) => word && typeof entry?.tr === "string" && entry.tr.trim())
+        : [];
+}
+
+function pkFromSearches(skip) {
+    let saved = new Map(savedAll().map((entry) => [entry.key, entry]));
+    return pkSearchLog().filter(([word]) => !skip.has(word))
+        .sort((a, b) => b[1].last - a[1].last)
+        .map(function ([word, entry]) {
+            let key = savedKey(word.includes(" ") ? "phrasal" : "word", word);
+            let details = saved.get(key);
+            return pkFromSaved({ ...details, word, tr: entry.tr, level: "" });
+        });
+}
+
+// Havuzu hazneden ya da seçili yerel kaynaktan doldurur. Promise döndürür.
 function pkFill() {
     let skip = new Set([...pkKnownList(), ...pkSeen.map((item) => item.word), ...pkPool.map((item) => item.word)]);
-    if (pkLevel === "defter") {
-        // Defterdeki kelimeler ve phrasal verb'ler birlikte gelir
-        let fresh = savedAll().filter((entry) => entry.tr && entry.word && !skip.has(entry.word)).map(pkFromSaved);
+    if (pkIsLocalSource()) {
+        let fresh = pkLevel === "aradiklarim" ? pkFromSearches(skip)
+            : savedAll().filter((entry) => entry.tr && entry.word && !skip.has(entry.word)).map(pkFromSaved);
         pkPool.push(...pkShuffle(fresh));
         return Promise.resolve(fresh.length);
     }
@@ -209,13 +236,16 @@ function pkBegin() {
     pkSeen = [];
     pkPicked = [];
     pkMistakes = {};
-    pkStatus("pkStartStatus", pkLevel === "defter" ? "" : "Kelimeler hazırlanıyor… İlk seferde birkaç saniye sürebilir.");
+    pkStatus("pkStartStatus", pkIsLocalSource() ? "" : "Kelimeler hazırlanıyor… İlk seferde birkaç saniye sürebilir.");
     pkFill()
         .then(function () {
             if (pkPool.length < PK_NEEDED) {
-                pkStatus("pkStartStatus", pkLevel === "defter"
-                    ? `Defterinde çalışılacak en az ${PK_NEEDED} kelime yok. Video ya da Sözlük sayfasından kelime ekle ya da bir seviye seç.`
-                    : "Bu seviyede yeterli yeni kelime bulunamadı.", "error");
+                let message = "Bu seviyede yeterli yeni kelime bulunamadı.";
+                if (pkIsLocalSource()) {
+                    message = pkLevel === "aradiklarim" ? `Önce Sözlük'te en az ${PK_NEEDED} kelime ara.`
+                        : `Defterinde çalışılacak en az ${PK_NEEDED} kelime yok. Video ya da Sözlük sayfasından kelime ekle ya da bir seviye seç.`;
+                }
+                pkStatus("pkStartStatus", message, "error");
                 return;
             }
             pkStatus("pkStartStatus", "");
@@ -292,7 +322,7 @@ function pkAnswerCard(known) {
         return;
     }
     if (known) {
-        if (pkLevel !== "defter") {
+        if (!pkIsLocalSource() || pkLevel === "aradiklarim") {
             pkMarkKnown(pkCurrent.word);
         }
     } else {
@@ -775,20 +805,25 @@ document.querySelector('#pkLevels [data-level="PV"]').hidden = !langHas("phrasal
 }
 pkPaintStart();
 
-// Konulu kelime listeleri: dosya gelmezse sayfa konusuz (karışık) çalışmaya devam eder
-if (langHas("topics")) fetch(currentLang() === LANG_DEFAULT ? "data/kelime-konulari.json" : `data/kelime-konulari-${currentLang()}.json`)
-    .then((response) => response.json())
-    .then(function (data) {
-        pkTopics = Array.isArray(data.topics) ? data.topics : [];
-        pkPaintStart();
-    })
-    .catch(function () { pkTopics = []; });
+function pkLoadTopics() {
+    if (pkTopicsRequested || pkIsLocalSource() || !langHas("topics")) return;
+    pkTopicsRequested = true;
 
-// İçe aktarılmış kelime listesi varsa konu seçimine eklenir (backend/import_wordlist.py)
-if (langHas("topics")) fetch(apiUrl("/api/wordbank/sources"))
-    .then((response) => response.json())
-    .then(function (data) {
-        pkList = data && typeof data === "object" ? data : {};
-        pkPaintStart();
-    })
-    .catch(function () { pkList = {}; });
+    // Dosya gelmezse sayfa konusuz (karışık) çalışmaya devam eder.
+    fetch(currentLang() === LANG_DEFAULT ? "data/kelime-konulari.json" : `data/kelime-konulari-${currentLang()}.json`)
+        .then((response) => response.json())
+        .then(function (data) {
+            pkTopics = Array.isArray(data.topics) ? data.topics : [];
+            pkPaintStart();
+        })
+        .catch(function () { pkTopics = []; });
+
+    // İçe aktarılmış kelime listesi varsa konu seçimine eklenir.
+    fetch(apiUrl("/api/wordbank/sources"))
+        .then((response) => response.json())
+        .then(function (data) {
+            pkList = data && typeof data === "object" ? data : {};
+            pkPaintStart();
+        })
+        .catch(function () { pkList = {}; });
+}

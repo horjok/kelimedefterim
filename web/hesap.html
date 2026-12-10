@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Hesabım · Kelime Defteri</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+    <meta name="theme-color" content="#4F46E5" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#101524" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+<a class="skip-link" href="#icerik">İçeriğe atla</a>
+<div class="app">
+    <aside class="sidebar">
+        <h1 class="brand"><span class="brand-mark" aria-hidden="true">K</span> Kelime Defteri</h1>
+        <nav class="nav" aria-label="Sayfalar">
+            <a href="index.html">Bugün</a>
+            <a href="kartlar.html">Kartlar</a>
+            <a href="kelimeler.html">Kelimeler</a>
+            <a href="pekistir.html">Pekiştir</a>
+            <a href="kitaplik.html">Kitaplık</a>
+            <a href="video.html">Video</a>
+            <a href="sozluk.html">Sözlük</a>
+            <a href="gramer.html">Gramer</a>
+            <a href="ielts.html">IELTS</a>
+            <a href="sinav.html">Sınav</a>
+        </nav>
+    </aside>
+
+    <main class="main" id="icerik">
+        <section class="section account-section">
+            <h2><mark>Hesabım</mark></h2>
+            <div id="accountPage">
+                <article class="panel">
+                    <p id="accountMessage" role="status">Hesap bilgisi yükleniyor…</p>
+                </article>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="js/helpers.js"></script>
+<script src="js/lang.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/account.js"></script>
+<script src="js/course.js"></script>
+</body>
+</html>

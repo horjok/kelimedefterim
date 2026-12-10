@@ -125,12 +125,46 @@
                     <a class="mini" id="dictYouglishSite" target="_blank" rel="noopener">YouGlish ↗</a>
                 </div>
             </article>
+
+            <article class="panel dict-all" id="dictAll" aria-labelledby="dictAllTitle">
+                <div class="dict-all-head">
+                    <h3 id="dictAllTitle">Aradığın bütün kelimeler</h3>
+                    <span class="chip" id="dictLogCount"></span>
+                </div>
+                <p class="dict-note">Sözlükte aradığın her kelime burada birikir. Giriş yaptıysan hesabına kaydedilir ve başka cihazlarda da görünür.</p>
+                <div id="dictLogTools" hidden>
+                    <div class="dict-all-filters">
+                        <label for="dictLogQuery">Kelime veya anlam ara
+                            <input type="search" id="dictLogQuery" autocomplete="off">
+                        </label>
+                        <label for="dictLogSort">Sırala
+                            <select id="dictLogSort">
+                                <option value="recent">Son aranan</option>
+                                <option value="frequent">En çok aranan</option>
+                                <option value="alphabetical">Alfabetik</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="dict-all-actions">
+                        <label class="dict-all-check" for="dictLogSelectAll">
+                            <input type="checkbox" id="dictLogSelectAll"> Görünenlerin hepsini seç
+                        </label>
+                        <button type="button" id="dictLogAdd" disabled>Seçilenleri kartlara ekle (0)</button>
+                    </div>
+                </div>
+                <p class="dict-all-status" id="dictLogStatus" role="status"></p>
+                <p class="dict-note" id="dictLogEmpty">Henüz bir kelime aramadın.</p>
+                <ul class="dict-all-list" id="dictLogList"></ul>
+                <button type="button" class="mini" id="dictLogMore" hidden>Daha fazla göster</button>
+            </article>
         </section>
     </main>
 </div>
 
 <script src="js/helpers.js"></script>
 <script src="js/lang.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/account.js"></script>
 <script src="js/course.js"></script>
 <script src="js/store.js"></script>
 <script src="js/synonyms.js"></script>

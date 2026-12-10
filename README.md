@@ -19,6 +19,7 @@ Bunların yanında aralıklı tekrar destesi, 4 aşamalı kelime pekiştirme, s�
 - [Kartlar: aralıklı tekrar](#kartlar-aralıklı-tekrar)
 - [Pekiştir](#pekiştir)
 - [Sözlük](#sözlük)
+- [Hesap ve eşitleme](#hesap-ve-eşitleme)
 - [Gramer](#gramer)
 - [IELTS ve diğer sayfalar](#ielts-ve-diğer-sayfalar)
 - [Nasıl çalışıyor?](#nasıl-çalışıyor)
@@ -98,6 +99,15 @@ Kelime haznesi sunucuda birikir. Anlam ve örnek cümle çeviri ile sözlükten 
 - **Sondan başa heceleme:** kelime IPA heceleriyle sondan başa doğru kurulur, ana vurgulu hece işaretlenir.
 - **Videolarda geçtiği yerler:** kelime (çekimleriyle birlikte: fall → fell, falling) daha önce açtığın videolarda aranır. Her cümle, videoyu o saniyede açan bir bağlantıdır. İstersen YouGlish örnekleri de yüklenir.
 - Cambridge Dictionary'nin içeriği uygulamaya alınmaz, kelimenin Cambridge sayfası yeni sekmede açılır.
+- **Aradığın bütün kelimeler:** Sözlük'te aradığın her kelime (dil başına en çok 2000) kaç kez ve en son ne zaman arandığıyla birikir. Listede süzüp sıralayabilir, kelimeleri tek tek ya da 20'şer kartlara ekleyebilirsin (anlamı eksikse çevrilir). Pekiştir'deki **Aradıklarım** kaynağı da bu kelimelerden tur kurar.
+
+## Hesap ve eşitleme
+
+Üyelik isteğe bağlıdır; site girişsiz de bugünkü gibi çalışır. Hesabım sayfasından Google ile giriş yapınca bu tarayıcıdaki kayıtlı kelimeler, kartlar ve tekrar geçmişi, Sözlük aramaları, Pekiştir/Gramer/Zaman çizgisi/IELTS/Sınav ilerlemesi, dikte ilerlemesi ve video notları hesaba aktarılır ve aynı hesapla girilen her cihazla eşitlenir. Görünüm tercihleri (tema, dil, video ayarları) eşitlenmez.
+
+- Eşitleme sayfa açılışında, değişiklik varsa 20 saniyede bir ve sekme gizlenirken çalışır. Kayıtlı kelimeler, silme işaretleri, çalışma günlüğü ve Sözlük aramaları birleştirilir (iki cihazda eklenenlerin ikisi de kalır, silinen kelime geri gelmez); diğer veriler için son yazan kazanır.
+- Kullanıcı başına sınır 5 MB (tek değer 512 KB). Veriler sunucunun önbellek deposunda (Upstash Redis ya da `CACHE_DIR`) `users/<Google kimliği>/` altında durur.
+- Çıkış yapınca bu tarayıcıdaki eşitlenen veriler silinir (ortak bilgisayarlar için); "Hesabımı ve verilerimi sil" sunucudaki bütün veriyi siler.
 
 ## Gramer
 
@@ -188,6 +198,9 @@ Project → Settings → Environment Variables:
 | `RATE_LIMIT` | İstek sınırı (ziyaretçi başına, maliyetli uçlarda; aşılınca 429). Vercel'de varsayılan olarak açık, yerelde kapalı; `0` kapatır, `1` yerelde de açar. |
 | `GEMINI_DAILY_LIMIT` | Bütün site için günlük Gemini çağrı bütçesi (varsayılan 500, `0` sınırsız). Dolunca yapay zekâ özellikleri ertesi güne kadar "sınır doldu" der. |
 | `RATE_LIMIT_PASS` | İsteğe bağlı muafiyet anahtarı (en az 16 karakter). Site sahibi `/anahtar.html` sayfasında bir kez girer; o tarayıcı istek sınırına ve günlük Gemini bütçesine takılmaz (anahtardan türetilen httponly çerez, 1 yıl). Anahtar değişince eski muafiyetler biter. |
+| `GOOGLE_CLIENT_ID` | Üyelik için Google OAuth istemci kimliği (Google Cloud → APIs & Services → Credentials → OAuth client ID → Web application; Authorized JavaScript origins'e sitenin adresi ve yerelde `http://localhost:8000` ile `http://localhost`). Herkese açık bir değerdir. `SESSION_SECRET` ile birlikte verilmezse üyelik kapalı kalır, site girişsiz çalışır. |
+| `SESSION_SECRET` | Oturum çerezini imzalayan gizli değer, en az 32 karakter rastgele (ör. `python -c "import secrets; print(secrets.token_hex(32))"`). Değişirse herkesin oturumu kapanır. |
+| `ACCOUNT_TEST_LOGIN` | Yalnızca yerel geliştirme: `1` iken Hesabım sayfasında Google'sız test girişi görünür. Vercel'de hiçbir koşulda açılmaz. |
 
 **Transkriptleri proxy'siz getirmek:** yerel sunucu da aynı Redis'e bağlanabilir. Proje köküne bir `.env.local` dosyası koy (`vercel env pull .env.local` ya da Upstash panelindeki iki satır). Yerel sunucu bu dosyayı kendiliğinden okur.
 Yerelde açtığın videonun transkripti Redis'e yazılır, Vercel'deki site de onu oradan açar. Yerelde biriken önbelleği tek seferde taşımak için: `python -m backend.storage upload`.

@@ -64,6 +64,8 @@ GROUP_LIMITS = {
     "net": [(10 * MINUTE, 150)],
     # Muafiyet anahtarı denemeleri: tahmin etmeye çalışana karşı
     "pass": [(10 * MINUTE, 10)],
+    "auth": [(10 * MINUTE, 20)],
+    "sync": [(10 * MINUTE, 300)],
 }
 
 PASS_MIN_LENGTH = 16
@@ -121,6 +123,10 @@ def reset_memory():
 
 def group_of(method, path, args, body):
     """İsteğin sayıldığı grup; sınırsız (ucuz ya da yerel) uçlarda None."""
+    if method == "POST" and path.startswith("/api/auth/"):
+        return "auth"
+    if path == "/api/sync":
+        return "sync"
     if method == "POST" and (path.startswith("/api/ielts/") or path.startswith("/api/exam/")):
         return "ai"
     if method == "POST" and path == "/api/lesson/quiz":

@@ -1,4 +1,6 @@
 flask>=3.0
+google-auth
+requests
 youtube-transcript-api>=1.2
 eng-to-ipa>=0.0.2
 cefrpy>=1.0

@@ -132,7 +132,10 @@ function themeRenderToggle() {
         themeApply(next);
         themePaintToggle(button);
     });
-    sidebar.appendChild(button);
+    let foot = document.createElement("div");
+    foot.className = "sidebar-foot";
+    foot.appendChild(button);
+    sidebar.appendChild(foot);
     themeApply(themeRead());
     themePaintToggle(button);
     // Tema seçilmemişse (sistem) işletim sistemi değişince simge de değişsin

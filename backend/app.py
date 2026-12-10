@@ -20,14 +20,17 @@ Kelime Defteri Flask uygulaması.
   yalnızca dil kaydında o özellik varsa açılır (FEATURE_PATHS).
 """
 
+from datetime import timedelta
+
 import hmac
 import mimetypes
 import re
 from pathlib import Path
 from urllib.error import HTTPError
 
-from flask import Flask, Response, abort, g, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, g, jsonify, request, send_from_directory, session
 
+from . import accounts, storage, sync
 from . import exams, grammar as grammar_module, ielts, languages, lessons, ratelimit, songs, synonyms, tenses, wordbank
 from .config import APP_PASSWORD, APP_PUBLIC, ON_VERCEL, TWA_PACKAGE_NAME, TWA_SHA256_FINGERPRINTS, WEB_DIR
 from .gemini import GeminiError
@@ -59,6 +62,10 @@ PUBLIC_PATHS = {"/.well-known/assetlinks.json", "/manifest.webmanifest",
                 "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"}
 
 app = Flask(__name__, static_folder=None)
+if accounts.enabled():
+    app.secret_key = accounts.SESSION_SECRET
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=ON_VERCEL, PERMANENT_SESSION_LIFETIME=timedelta(days=180))
 app.json.ensure_ascii = False  # IPA sembolleri JSON'da okunur kalsın
 
 vocab_cache = {}  # (dil, video id) -> kelime listesi
@@ -144,6 +151,8 @@ def choose_language():
     """Her API isteği çalışılan dili ?lang= ile taşır (web/js/lang.js apiUrl ekler). Verilmezse İngilizce.
     Seçilen dil g.lang içinde durur; dile özgü kodlar oradan okur."""
     if not request.path.startswith("/api/"):
+        return None
+    if request.path in ("/api/account", "/api/sync") or request.path.startswith("/api/auth/"):
         return None
     code = languages.resolve(request.args.get("lang"))
     if code is None:
@@ -626,3 +635,101 @@ def word_bank():
             g.lang,
         )
     return ielts_call(action)
+
+# ===== Üyelik ve eşitleme =====
+
+def account_error(message, code, status):
+    return jsonify({"error": message, "code": code}), status
+
+
+@app.before_request
+def account_json_required():
+    if ((request.method == "POST" and (request.path.startswith("/api/auth/") or request.path == "/api/sync"))
+            or (request.method == "DELETE" and request.path == "/api/account")) and not request.is_json:
+        return account_error("JSON içerik gerekli.", "json_required", 415)
+    return None
+
+
+@app.get("/api/account")
+def account_info():
+    active = accounts.enabled()
+    user = accounts.current_user() if active else None
+    return jsonify({"enabled": active, "clientId": accounts.GOOGLE_CLIENT_ID if active else None,
+                    "user": accounts.public_user(user) if user else None, "testLogin": accounts.test_login_allowed()})
+
+
+@app.post("/api/auth/google")
+def auth_google():
+    if not accounts.enabled():
+        return account_error("Üyelik yapılandırılmamış.", "not_configured", 404)
+    data = request.get_json(silent=True)
+    try:
+        info = accounts.verify_google_token(data.get("credential") if isinstance(data, dict) else None)
+        profile = accounts.save_profile(info)
+    except (ValueError, TypeError, AttributeError):
+        return account_error("Google girişi doğrulanamadı.", "bad_token", 401)
+    except OSError:
+        return account_error("Kullanıcı kaydedilemedi.", "storage_error", 503)
+    accounts.login(profile)
+    return jsonify({"user": accounts.public_user(profile)})
+
+
+@app.post("/api/auth/test")
+def auth_test():
+    if not accounts.test_login_allowed() or not accounts.enabled():
+        return account_error("Test girişi kullanılamıyor.", "not_configured", 404)
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    sub = data.get("sub")
+    try:
+        profile = accounts.save_profile({"sub": sub, "name": data.get("name", ""), "email": f"{sub}@test.local"})
+    except ValueError:
+        return account_error("Geçersiz kullanıcı kimliği.", "bad_user", 400)
+    except OSError:
+        return account_error("Kullanıcı kaydedilemedi.", "storage_error", 503)
+    accounts.login(profile)
+    return jsonify({"user": accounts.public_user(profile)})
+
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    if app.secret_key:
+        session.clear()
+    return jsonify({"ok": True})
+
+
+@app.delete("/api/account")
+def account_delete():
+    user = accounts.current_user() if accounts.enabled() else None
+    if not user:
+        return account_error("Giriş yapman gerekiyor.", "login_required", 401)
+    sub = user["sub"]
+    manifest_name = f"users/{sub}/manifest.json"
+    manifest = storage.read(manifest_name, {})
+    documents = storage.read_folder(f"users/{sub}/k", limit=100000)
+    keys = set(manifest.get("keys", {}))
+    keys.update(doc.get("name") for doc in documents if isinstance(doc, dict))
+    names = [sync.document(sub, name) for name in keys if sync.allowed(name)]
+    names += [manifest_name, f"users/{sub}/profile.json"]
+    if not all(storage.delete(name) for name in names):
+        return account_error("Hesap verileri silinemedi.", "storage_error", 503)
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/sync")
+def account_sync():
+    user = accounts.current_user() if accounts.enabled() else None
+    if not user:
+        return account_error("Giriş yapman gerekiyor.", "login_required", 401)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("changes"), dict):
+        return account_error("Değişiklikler sözlük olmalı.", "bad_changes", 400)
+    rev = data.get("rev", 0)
+    rev = rev if isinstance(rev, int) and not isinstance(rev, bool) and rev >= 0 else 0
+    try:
+        return jsonify(sync.apply(user["sub"], rev, data["changes"]))
+    except sync.SyncError as exc:
+        return account_error(str(exc), "sync_error", exc.status)
+    except (TypeError, ValueError):
+        return account_error("Geçersiz eşitleme verisi.", "bad_changes", 400)

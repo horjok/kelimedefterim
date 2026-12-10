@@ -103,6 +103,25 @@ def write(name, data):
         return False
 
 
+def delete(name):
+    """Belgeyi ve varsa klasör dizinindeki adını siler."""
+    if not isinstance(name, str) or not NAME.fullmatch(name):
+        return False
+    try:
+        if USE_REDIS:
+            commands = [["DEL", PREFIX + name]]
+            if folder_of(name):
+                commands.append(["SREM", INDEX + folder_of(name), name])
+            redis(*commands)
+        else:
+            with file_lock:
+                (CACHE_DIR / name).unlink(missing_ok=True)
+        return True
+    except (OSError, ValueError) as exc:
+        log.warning("Önbellek silinemedi (%s): %s", name, exc)
+        return False
+
+
 def merge_write(name, data):
     """Sözlük biçimli önbellekler için: depodaki güncel hâlle birleştirip yazar.
     Vercel'de aynı anda birden çok kopya çalışabilir; başka kopyanın eklediği anahtarlar böylece silinmez.

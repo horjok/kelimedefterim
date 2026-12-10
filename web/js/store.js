@@ -4,7 +4,7 @@
 // Her kayıt:
 // { key, kind: "word" | "phrasal", word, tr, ipa, pos, level, art?, ← art: Almanca ismin artikeli (der, die, das)
 //   example, clipStart, clipEnd,        ← kelimenin videoda geçtiği cümle ve o cümlenin saniyeleri
-//   videoId, videoTitle, start, addedAt,
+//   videoId, videoTitle, start, addedAt, updatedAt,
 //   inList, inCards,                    ← defterde mi, çalışma kartlarında mı
 //   box, due, reviews }                 ← aralıklı tekrar: kutu (0-5), sıradaki tekrar zamanı, tekrar sayısı
 //
@@ -73,9 +73,11 @@ function savedGet(key) {
 function savedAdd(entry, target) {
     let list = savedAll();
     let existing = list.find((item) => item.key === entry.key);
+    let now = Date.now();
     if (existing) {
         existing.inList = true;
         existing[target] = true;
+        existing.updatedAt = now;
         // Eski kayıtta videodaki cümle yoksa şimdi ekle
         if (!existing.example && entry.example) {
             existing.example = entry.example;
@@ -87,7 +89,7 @@ function savedAdd(entry, target) {
             ...entry,
             inList: true, inCards: target === "inCards",
             box: 0, due: 0, reviews: 0,
-            addedAt: Date.now()
+            addedAt: now, updatedAt: now
         });
     }
     return savedWriteAll(list);
@@ -101,12 +103,25 @@ function savedRemove(key, target) {
     if (!existing) {
         return true;
     }
+    let now = Date.now();
+    existing.updatedAt = now;
     if (target === "inCards") {
         existing.inCards = false;
     } else {
         list = list.filter((item) => item.key !== key);
     }
-    return savedWriteAll(list);
+    let written = savedWriteAll(list);
+    if (written && target === "inList") savedWriteTomb(key, now);
+    return written;
+}
+
+// Silinen kelime başka cihazdaki eski bir kayıtla geri gelmesin.
+function savedWriteTomb(key, time) {
+    let name = langKey("savedTomb");
+    let tomb;
+    try { tomb = JSON.parse(localStorage.getItem(name)); } catch (error) {}
+    if (!tomb || typeof tomb !== "object" || Array.isArray(tomb)) tomb = {};
+    try { localStorage.setItem(name, JSON.stringify({ ...tomb, [key]: time })); } catch (error) {}
 }
 
 
@@ -143,9 +158,11 @@ function savedReview(key, rating) {
         return true;
     }
     let next = savedPreview(existing, rating);
+    let now = Date.now();
     existing.box = next.box;
-    existing.due = Date.now() + next.days * SAVED_DAY;
+    existing.due = now + next.days * SAVED_DAY;
     existing.reviews = (existing.reviews || 0) + 1;
+    existing.updatedAt = now;
     savedLogStudy();
     return savedWriteAll(list);
 }

@@ -57,7 +57,7 @@ class ManifestTests(ApiTest):
             self.assertEqual(f"{width}x{height}", icon["sizes"], icon["src"])
 
     def test_her_sayfada_bildirim_ve_tema_rengi(self):
-        self.assertEqual(len(PAGES), 11)
+        self.assertEqual(len(PAGES), 12)
         for page in PAGES:
             html = (WEB_DIR / page).read_text(encoding="utf-8")
             head = html.split("</head>")[0]

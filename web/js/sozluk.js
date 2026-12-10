@@ -67,9 +67,12 @@ const DICT_SOURCE = DICT_SOURCES[currentLang()] || DICT_SOURCES.en;
 const DICT_HISTORY_KEY = "dictHistory";
 const DICT_HISTORY_MAX = 12;
 const DICT_MAX_DEFINITIONS = 5;  // her tür için gösterilen en çok tanım
+const DICT_LOG_MAX = 2000;
+const DICT_LOG_PAGE = 50;
+const DICT_BATCH_MAX = 20;
 
 let dictRequest = 0;     // geç gelen eski cevap yeni aramanın üstüne yazmasın
-let dictCurrent = null;  // { word, ipa, pos, example }
+let dictCurrent = null;  // { word, logWord, ipa, pos, example }
 
 function dictElement(tag, className, text) {
     let element = document.createElement(tag);
@@ -93,7 +96,7 @@ function dictHistory() {
     }
 }
 
-function dictRemember(word) {
+function dictRememberRecent(word) {
     let list = [word, ...dictHistory().filter((item) => item !== word)].slice(0, DICT_HISTORY_MAX);
     try {
         localStorage.setItem(langKey(DICT_HISTORY_KEY), JSON.stringify(list));
@@ -114,6 +117,63 @@ function dictRenderHistory() {
     }
 }
 
+// ----- Bütün aramalar -----
+
+function dictLogRead() {
+    let log = Object.create(null);
+    try {
+        let stored = JSON.parse(localStorage.getItem(langKey("dictLog")));
+        if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+            for (let [word, entry] of Object.entries(stored)) {
+                if (entry && Number.isFinite(entry.n) && Number.isFinite(entry.first) &&
+                    Number.isFinite(entry.last) && typeof entry.tr === "string") {
+                    log[word] = entry;
+                }
+            }
+        }
+    } catch (error) {
+        // Depolama okunamazsa liste boş açılır.
+    }
+    return log;
+}
+
+function dictLogWrite(log) {
+    try {
+        localStorage.setItem(langKey("dictLog"), JSON.stringify(log));
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+function dictLogUpdate(word, changes, onlyIfEmpty = false) {
+    let log = dictLogRead();
+    let entry = log[word];
+    if (!entry || (onlyIfEmpty && entry.tr.trim()) || entry.tr === changes.tr) {
+        return false;
+    }
+    Object.assign(entry, changes);
+    return dictLogWrite(log);
+}
+
+function dictRemember(word, meaning = "") {
+    let log = dictLogRead();
+    let now = Date.now();
+    let entry = log[word];
+    log[word] = entry
+        ? { n: entry.n + 1, first: entry.first, last: now, tr: entry.tr.trim() ? entry.tr : meaning }
+        : { n: 1, first: now, last: now, tr: meaning };
+    let words = Object.keys(log);
+    if (words.length > DICT_LOG_MAX) {
+        words.sort((a, b) => log[b].last - log[a].last || Number(b === word) - Number(a === word));
+        for (let old of words.slice(DICT_LOG_MAX)) {
+            delete log[old];
+        }
+    }
+    dictLogWrite(log);
+    dictRenderLog();
+}
+
 // ----- Arama -----
 
 // Cambridge adreslerinde boşluk yerine tire kullanılır: "pick up" → pick-up
@@ -127,13 +187,17 @@ function dictSetStatus(text, className) {
     status.className = className ? `transcript-hint ${className}` : "transcript-hint";
 }
 
-function dictSearch(rawWord) {
+function dictSearch(rawWord, logWord = "") {
     let word = langWordCase(rawWord.trim()).replace(/\s+/g, " ");  // Almancada büyük harf korunur (Tisch)
     if (word === "") {
         return;
     }
     let request = ++dictRequest;
-    dictCurrent = { word: word, ipa: "", pos: "", example: "" };
+    dictCurrent = { word: word, logWord: logWord || word, ipa: "", pos: "", example: "" };
+    let saved = savedGet(dictKey());
+    if (!logWord) {
+        dictRemember(word, saved?.tr || "");
+    }
     document.getElementById("dictText").value = word;
     document.getElementById("dictResult").hidden = false;
     document.getElementById("dictWord").textContent = word;
@@ -152,7 +216,6 @@ function dictSearch(rawWord) {
     wbLoad(word, request);
 
     // Defterde varsa oradaki anlam, yoksa çeviri
-    let saved = savedGet(dictKey());
     let trInput = document.getElementById("dictTr");
     trInput.value = saved ? saved.tr : "";
     dictPaintSave();
@@ -184,7 +247,7 @@ function dictSearch(rawWord) {
                 return;
             }
             dictRender(entries);
-            dictRemember(word);
+            dictRememberRecent(word);
         })
         .catch(function (error) {
             if (request !== dictRequest) {
@@ -236,7 +299,7 @@ function dictSearchWiktionary(word, request) {
                 // başlık, çeviri, heceler ve kayıt anahtarı da doğru yazımı alır. Büyük harfle de yoksa hata gösterilir.
                 let capital = word.charAt(0).toUpperCase() + word.slice(1);
                 if (code === "de" && capital !== word) {
-                    dictSearch(capital);
+                    dictSearch(capital, dictCurrent.logWord);
                     return;
                 }
                 let letters = code === "de" ? "ä, ö, ü, ß" : "á, é, ñ";
@@ -244,7 +307,7 @@ function dictSearchWiktionary(word, request) {
                 return;
             }
             dictRender([{ phonetics: [], meanings: meanings }]);
-            dictRemember(word);
+            dictRememberRecent(word);
         })
         .catch(function (error) {
             if (request !== dictRequest) {
@@ -256,24 +319,38 @@ function dictSearchWiktionary(word, request) {
         });
 }
 
+async function dictFetchTranslation(word) {
+    let response = await fetch(apiUrl(`/api/translate?text=${encodeURIComponent(word)}`));
+    if (!response.ok) {
+        throw new Error("Çeviri alınamadı.");
+    }
+    let data = await response.json();
+    let tr = typeof data?.tr === "string" ? data.tr.trim() : "";
+    if (tr.toLowerCase() === word.toLowerCase()) {
+        return "";
+    }
+    // Almanca isimlerin çevirisi büyük harfle gelir (Masa); kısaltma ise korunur.
+    if (currentLang() === "de" && /^\p{Lu}\p{Ll}/u.test(tr)) {
+        tr = tr.charAt(0).toLocaleLowerCase("tr") + tr.slice(1);
+    }
+    return tr;
+}
+
 function dictTranslate(word, request) {
     let trInput = document.getElementById("dictTr");
     trInput.placeholder = "Çeviri getiriliyor…";
-    fetch(apiUrl(`/api/translate?text=${encodeURIComponent(word)}`))
-        .then(function (response) { return response.json(); })
-        .then(function (data) {
+    dictFetchTranslation(word)
+        .then(function (tr) {
             if (request !== dictRequest) {
                 return;
             }
             trInput.placeholder = "Anlamı yaz";
             // Kullanıcı bu arada kendi yazdıysa üstüne yazma
-            if (data.tr && trInput.value.trim() === "" && data.tr.toLowerCase() !== word.toLowerCase()) {
-                // Almanca isimlerin çevirisi büyük harfle gelir (Masa); kısaltma değilse küçültülür
-                let tr = data.tr;
-                if (currentLang() === "de" && /^\p{Lu}\p{Ll}/u.test(tr)) {
-                    tr = tr.charAt(0).toLocaleLowerCase("tr") + tr.slice(1);
-                }
+            if (tr && trInput.value.trim() === "") {
                 trInput.value = tr;
+                if (dictLogUpdate(dictCurrent.logWord, { tr }, true)) {
+                    dictRenderLog();
+                }
             }
         })
         .catch(function () {
@@ -644,9 +721,22 @@ function wbSpeak(rate) {
 
 // ----- Kaydetme -----
 
-function dictKey() {
+function dictKind(word) {
     // İki kelimeli aramalar (pick up) defterde phrasal verb olarak durur
-    return savedKey(dictCurrent.word.includes(" ") ? "phrasal" : "word", dictCurrent.word);
+    return word.includes(" ") ? "phrasal" : "word";
+}
+
+function dictKey(word = dictCurrent.word) {
+    return savedKey(dictKind(word), word);
+}
+
+function dictSavedEntry(details, meaning) {
+    let word = details.word;
+    return {
+        key: dictKey(word), kind: dictKind(word), word, tr: meaning,
+        ipa: details.ipa || "", pos: details.pos || "", level: "",
+        example: details.example || "", videoId: "", videoTitle: "", start: 0
+    };
 }
 
 function dictPaintSave() {
@@ -680,12 +770,11 @@ function dictToggleSave(target) {
             document.getElementById("dictTr").focus();
             return;
         }
-        let isPhrasal = dictCurrent.word.includes(" ");
-        ok = savedAdd({
-            key: key, kind: isPhrasal ? "phrasal" : "word", word: dictCurrent.word, tr: meaning,
-            ipa: dictCurrent.ipa, pos: dictCurrent.pos, level: "",
-            example: dictCurrent.example, videoId: "", videoTitle: "", start: 0
-        }, target);
+        ok = savedAdd(dictSavedEntry(dictCurrent, meaning), target);
+        if (ok) {
+            dictLogUpdate(dictCurrent.logWord, { tr: meaning });
+            dictLogErrors.delete(dictCurrent.logWord);
+        }
         result.textContent = ok ? (target === "inCards" ? "Kartlara eklendi." : "Deftere eklendi.") : "";
     }
     if (!ok) {
@@ -694,6 +783,234 @@ function dictToggleSave(target) {
         result.className = "ok";
     }
     dictPaintSave();
+    dictRenderLog();
+}
+
+// ----- Arama geçmişini süzme, seçme ve kartlara ekleme -----
+
+let dictLogLimit = DICT_LOG_PAGE;
+let dictLogVisible = [];
+let dictLogSelected = new Set();
+let dictLogErrors = new Map();
+let dictLogBusy = false;
+
+function dictLogFold(text) {
+    return text.toLocaleLowerCase("tr").normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
+}
+
+function dictLogRow(word, entry, inCards, index) {
+    let row = dictElement("li", "dict-all-row");
+    row.dataset.word = word;
+
+    let checkLabel = dictElement("label", "dict-all-check");
+    let check = dictElement("input");
+    check.type = "checkbox";
+    check.dataset.control = "select";
+    check.setAttribute("aria-label", `${word} seç`);
+    check.checked = dictLogSelected.has(word);
+    check.disabled = inCards;
+    check.addEventListener("change", function () {
+        if (check.checked) dictLogSelected.add(word);
+        else dictLogSelected.delete(word);
+        dictPaintLogSelection();
+    });
+    checkLabel.appendChild(check);
+
+    let wordButton = dictElement("button", "dict-all-word", word);
+    wordButton.type = "button";
+    wordButton.dataset.control = "word";
+    wordButton.addEventListener("click", function () {
+        dictSearch(word);
+        document.getElementById("dictText").focus({ preventScroll: true });
+        window.scrollTo({ top: 0 });
+    });
+
+    let meta = dictElement("span", "dict-all-meta", `${entry.n} kez · ${new Date(entry.last).toLocaleDateString("tr-TR")}`);
+    let meaning = dictElement("span", entry.tr.trim() ? "dict-all-meaning" : "dict-all-meaning dict-all-muted",
+        entry.tr.trim() || "anlam yok");
+    let card = dictElement("button", "mini dict-all-card", inCards ? "✓ Kart" : "＋ Kart");
+    card.type = "button";
+    card.dataset.control = "card";
+    card.setAttribute("aria-pressed", String(inCards));
+    if (dictLogBusy) card.setAttribute("aria-disabled", "true");
+    card.addEventListener("click", function () {
+        if (!inCards) dictAddLogCards([word], false);
+    });
+    let detail = dictElement("div", "dict-all-detail");
+    detail.append(meta, meaning);
+    row.append(checkLabel, wordButton, detail, card);
+
+    let error = dictLogErrors.get(word);
+    if (error && !inCards) {
+        let message = dictElement("span", "dict-all-error", error);
+        message.id = `dictAllError${index}`;
+        card.setAttribute("aria-describedby", message.id);
+        row.appendChild(message);
+    }
+    return row;
+}
+
+function dictPaintLogSelection() {
+    let all = document.getElementById("dictLogSelectAll");
+    let visibleCount = dictLogVisible.filter((word) => dictLogSelected.has(word)).length;
+    all.disabled = dictLogVisible.length === 0;
+    all.checked = visibleCount > 0 && visibleCount === dictLogVisible.length;
+    all.indeterminate = visibleCount > 0 && !all.checked;
+
+    let add = document.getElementById("dictLogAdd");
+    add.disabled = dictLogBusy || dictLogSelected.size === 0;
+    add.textContent = `Seçilenleri kartlara ekle (${dictLogSelected.size})`;
+}
+
+function dictRenderLog() {
+    let log = dictLogRead();
+    let cards = new Set(savedAll().filter((entry) => entry.inCards).map((entry) => entry.key));
+    for (let word of dictLogSelected) {
+        if (!log[word] || cards.has(dictKey(word))) dictLogSelected.delete(word);
+    }
+    let words = Object.keys(log);
+    document.getElementById("dictLogCount").textContent = `${words.length} kelime`;
+    document.getElementById("dictLogTools").hidden = words.length === 0;
+
+    let query = dictLogFold(document.getElementById("dictLogQuery").value.trim());
+    let filtered = query ? words.filter((word) => dictLogFold(word).includes(query) || dictLogFold(log[word].tr).includes(query)) : words;
+    let sort = document.getElementById("dictLogSort").value;
+    let locale = currentLang();
+    let recent = (a, b) => log[b].last - log[a].last;
+    if (sort === "frequent") filtered.sort((a, b) => log[b].n - log[a].n || recent(a, b));
+    else if (sort === "alphabetical") filtered.sort((a, b) => a.localeCompare(b, locale));
+    else filtered.sort(recent);
+
+    let empty = document.getElementById("dictLogEmpty");
+    empty.hidden = filtered.length > 0;
+    empty.textContent = words.length ? "Süzgece uyan kelime bulunamadı." : "Henüz bir kelime aramadın.";
+
+    let active = document.activeElement;
+    let focusedWord = active?.closest(".dict-all-row")?.dataset.word;
+    let focusedControl = active?.dataset.control;
+    let focus;
+    let rows = document.createDocumentFragment();
+    dictLogVisible = [];
+    for (let [index, word] of filtered.slice(0, dictLogLimit).entries()) {
+        let inCards = cards.has(dictKey(word));
+        if (!inCards) dictLogVisible.push(word);
+        let row = dictLogRow(word, log[word], inCards, index);
+        if (word === focusedWord && focusedControl) {
+            focus = row.querySelector(`[data-control="${focusedControl}"]`);
+        }
+        rows.appendChild(row);
+    }
+    document.getElementById("dictLogList").replaceChildren(rows);
+    focus?.focus({ preventScroll: true });
+
+    let more = document.getElementById("dictLogMore");
+    let remaining = filtered.length - dictLogLimit;
+    more.hidden = remaining <= 0;
+    more.textContent = remaining > 0 ? `Daha fazla göster (kalan ${remaining})` : "Daha fazla göster";
+    dictPaintLogSelection();
+}
+
+async function dictAddToCards(word) {
+    let key = dictKey(word);
+    let entry = dictLogRead()[word];
+    let saved = savedGet(key);
+    if (!entry || saved?.inCards) return "skipped";
+
+    let meaning = entry.tr.trim();
+    if (!meaning) {
+        let translated;
+        try {
+            translated = await dictFetchTranslation(word);
+        } catch (error) {
+            translated = "";
+        }
+        // Çeviri beklerken eşitleme ya da kullanıcının kaydı anlamı değiştirmiş olabilir.
+        entry = dictLogRead()[word];
+        saved = savedGet(key);
+        if (!entry || saved?.inCards) return "skipped";
+        meaning = entry.tr.trim() || translated;
+        if (!meaning) {
+            dictLogErrors.set(word, "Anlamı alınamadı; kelimeyi aç ve anlamı yaz");
+            return "missing";
+        }
+        dictLogUpdate(word, { tr: meaning }, true);
+    }
+
+    let details = saved || (dictCurrent?.word === word ? dictCurrent : {});
+    if (!savedAdd(dictSavedEntry({ ...details, word }, meaning), "inCards")) {
+        dictLogErrors.set(word, "Kaydedilemedi. Tarayıcı depolamasını kontrol et.");
+        return "failed";
+    }
+    dictLogErrors.delete(word);
+    return "added";
+}
+
+async function dictAddLogCards(words, bulk) {
+    if (dictLogBusy || words.length === 0) return;
+    dictLogBusy = true;
+    dictRenderLog();
+    let queue = words.slice(0, DICT_BATCH_MAX);
+    let total = queue.length;
+    let limitNote = words.length > DICT_BATCH_MAX ? "En çok 20 kelime; kalanlar için yeniden bas. " : "";
+    let status = document.getElementById("dictLogStatus");
+    let counts = { added: 0, missing: 0, failed: 0, skipped: 0 };
+    let done = 0;
+    status.textContent = bulk ? `${limitNote}0/${total}…` : "";
+
+    async function dictProcessQueue() {
+        while (queue.length) {
+            let word = queue.shift();
+            let outcome = await dictAddToCards(word);
+            counts[outcome]++;
+            if (bulk) {
+                dictLogSelected.delete(word);
+                done++;
+                status.textContent = `${limitNote}${done}/${total}…`;
+            }
+        }
+    }
+
+    try {
+        await Promise.all([dictProcessQueue(), dictProcessQueue()]);
+        if (bulk) {
+            let failed = counts.failed ? ` ${counts.failed} kelime tarayıcıya kaydedilemedi.` : "";
+            status.textContent = `${limitNote}${counts.added} kelime kartlara eklendi, ${counts.missing} kelimenin anlamı alınamadı.${failed}`;
+        }
+    } finally {
+        dictLogBusy = false;
+        dictPaintSave();
+        dictRenderLog();
+    }
+}
+
+// Eşitleme sayfayı yenilerse görünümü aynı sekmede yeniden aç.
+function dictSaveLogView() {
+    try {
+        sessionStorage.setItem(langKey("dictLogView"), JSON.stringify({
+            query: document.getElementById("dictLogQuery").value,
+            sort: document.getElementById("dictLogSort").value,
+            selected: [...dictLogSelected],
+            limit: dictLogLimit
+        }));
+    } catch (error) {
+        // Oturum depolaması kullanılamıyorsa görünüm varsayılana döner.
+    }
+}
+
+function dictRestoreLogView() {
+    try {
+        let key = langKey("dictLogView");
+        let raw = sessionStorage.getItem(key);
+        sessionStorage.removeItem(key);
+        if (!raw || performance.getEntriesByType("navigation")[0]?.type !== "reload") return;
+        let view = JSON.parse(raw);
+        document.getElementById("dictLogQuery").value = view.query;
+        document.getElementById("dictLogSort").value = view.sort;
+        dictLogSelected = new Set(view.selected);
+        dictLogLimit = view.limit;
+    } catch (error) {
+        // Oturum depolaması kullanılamıyorsa görünüm varsayılana döner.
+    }
 }
 
 // ----- Başlangıç -----
@@ -736,6 +1053,37 @@ document.getElementById("dictPlayPhrase").hidden = !DICT_SOURCE.scenes;
 document.getElementById("dictYarn").hidden = !DICT_SOURCE.scenes;
 
 dictRenderHistory();
+document.getElementById("dictLogQuery").addEventListener("input", dictRenderLog);
+document.getElementById("dictLogSort").addEventListener("change", dictRenderLog);
+document.getElementById("dictLogMore").addEventListener("click", function () {
+    let nextIndex = dictLogLimit;
+    dictLogLimit += DICT_LOG_PAGE;
+    dictRenderLog();
+    document.getElementById("dictLogList").children[nextIndex]?.querySelector(".dict-all-word").focus();
+});
+document.getElementById("dictLogSelectAll").addEventListener("change", function (event) {
+    for (let word of dictLogVisible) {
+        if (event.target.checked) dictLogSelected.add(word);
+        else dictLogSelected.delete(word);
+    }
+    dictRenderLog();
+});
+document.getElementById("dictLogAdd").addEventListener("click", function () {
+    dictAddLogCards([...dictLogSelected], true);
+});
+document.addEventListener("sync-applied", function () {
+    dictPaintSave();
+    dictRenderLog();
+});
+window.addEventListener("storage", function (event) {
+    if (event.key === langKey("dictLog") || event.key === langKey("savedWords") || event.key === null) {
+        dictPaintSave();
+        dictRenderLog();
+    }
+});
+window.addEventListener("pagehide", dictSaveLogView);
+dictRestoreLogView();
+dictRenderLog();
 {
     let query = new URLSearchParams(location.search).get("q");
     if (query) {
