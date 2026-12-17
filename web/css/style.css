@@ -1630,6 +1630,14 @@ button.tl-conv-name .tl-diagram { max-width: 110px; margin: 0 auto; }
 @media (min-width: 960px) {
     .sidebar-foot { margin-top: auto; }
     .sidebar-foot .theme-toggle { margin-top: 0; }
+    /* Kenar çubuğu ekran yüksekliğinde sabit: alçak ekranda menü kendi içinde kayar, hesap ve tema düğmeleri hep görünür */
+    .sidebar > * { flex: none; }
+    .sidebar > .nav { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+}
+@media (min-width: 960px) and (max-height: 820px) {
+    .sidebar { gap: 14px; padding-top: 18px; padding-bottom: 18px; }
+    .nav { gap: 2px; }
+    .nav a { min-height: 40px; padding-top: 9px; padding-bottom: 9px; }
 }
 @media (max-width: 959px) {
     .sidebar-foot { flex: none; }
