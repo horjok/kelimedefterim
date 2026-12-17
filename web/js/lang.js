@@ -15,15 +15,15 @@ const LANG_DEFAULT = "en";
 const LANG_INFO = {
     // nameOf / nameOfAcc: "Bunun İngilizcesi", "İngilizcesini yaz" gibi ekli biçimler (ünlü uyumu dile göre)
     en: { name: "İngilizce", nameOf: "İngilizcesi", nameOfAcc: "İngilizcesini", native: "English", tts: "en-US",
-        features: ["ipa", "phrasal", "ielts", "grammar", "wordbank", "topics", "tenses"] },
+        features: ["ipa", "phrasal", "ielts", "grammar", "wordbank", "topics", "tenses", "idioms"] },
     // İspanyolca: video, dikte, kelimeler, kartlar, sözlük, gramer, Pekiştir (A1–C2 + konulu listeler). IELTS yok;
     // sınav hazırlığı DELE (B1, B2, C1; 22 Kasım 2026).
     es: { name: "İspanyolca", nameOf: "İspanyolcası", nameOfAcc: "İspanyolcasını", native: "Español", tts: "es-ES",
-        features: ["ipa", "grammar", "wordbank", "topics", "exam"], exam: "DELE" },
+        features: ["ipa", "grammar", "wordbank", "topics", "exam", "idioms"], exam: "DELE" },
     // Almanca (21 Kasım 2026): İspanyolcayla aynı bölümler. İsimler büyük harfle; artikel Pekiştir ve eş anlamlılarda.
     // Sınav hazırlığı dijital TestDaF (22 Kasım 2026).
     de: { name: "Almanca", nameOf: "Almancası", nameOfAcc: "Almancasını", native: "Deutsch", tts: "de-DE",
-        features: ["ipa", "grammar", "wordbank", "topics", "exam"], exam: "TestDaF" },
+        features: ["ipa", "grammar", "wordbank", "topics", "exam", "idioms"], exam: "TestDaF" },
 };
 
 // Büyük-küçük harfin anlam taşıdığı diller: kelime aranırken ve kaydedilirken küçük harfe çevrilmez (Almanca: Tisch)
@@ -34,7 +34,7 @@ function langWordCase(text) {
 }
 
 // Sayfa → gerektirdiği özellik (backend/app.py FEATURE_PATHS ile uyumlu)
-const LANG_PAGE_FEATURES = { "pekistir.html": "wordbank", "gramer.html": "grammar", "ielts.html": "ielts", "sinav.html": "exam" };
+const LANG_PAGE_FEATURES = { "pekistir.html": "wordbank", "gramer.html": "grammar", "ielts.html": "ielts", "sinav.html": "exam", "deyimler.html": "idioms" };
 
 function currentLang() {
     try {

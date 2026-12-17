@@ -1700,3 +1700,11 @@ button.tl-conv-name .tl-diagram { max-width: 110px; margin: 0 auto; }
     .dict-all-detail { grid-area: detail; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 2px 8px; }
     .dict-all-meta { padding: 0; }
 }
+
+/* ===== Deyimler sayfası (deyimler.js) ===== */
+#idBrowse[hidden], #idDetail[hidden], #idYouglishLoad[hidden], .dict-links a.mini[hidden] { display: none; }
+.id-topics { display: flex; flex-wrap: wrap; margin-top: 10px; border-radius: 16px; }
+#idList > .panel, #idDetail > .panel { margin-top: 16px; }
+#idChips { margin: -4px 0 4px; }
+#idSaveResult { min-height: 1.4em; margin: 6px 0 0; font-size: 14px; }
+#idEx mark { background: var(--marker); padding: 0 2px; border-radius: 4px; }

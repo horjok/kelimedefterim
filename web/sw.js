@@ -17,6 +17,7 @@ const SHELL = [
     "/video.html",
     "/sozluk.html",
     "/gramer.html",
+    "/deyimler.html",
     "/ielts.html",
     "/sinav.html",
     "/hesap.html",

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Deyimler · Kelime Defteri</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <script>try { var theme = localStorage.getItem("theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch (error) {}</script>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+    <meta name="theme-color" content="#4F46E5" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#101524" media="(prefers-color-scheme: dark)">
+</head>
+<body>
+<a class="skip-link" href="#icerik">İçeriğe atla</a>
+<div class="app">
+    <aside class="sidebar">
+        <h1 class="brand"><span class="brand-mark" aria-hidden="true">K</span> Kelime Defteri</h1>
+        <nav class="nav" aria-label="Sayfalar">
+            <a href="index.html">Bugün</a>
+            <a href="kartlar.html">Kartlar</a>
+            <a href="kelimeler.html">Kelimeler</a>
+            <a href="pekistir.html">Pekiştir</a>
+            <a href="kitaplik.html">Kitaplık</a>
+            <a href="video.html">Video</a>
+            <a href="sozluk.html">Sözlük</a>
+            <a href="gramer.html">Gramer</a>
+            <a href="deyimler.html" aria-current="page">Deyimler</a>
+            <a href="ielts.html">IELTS</a>
+            <a href="sinav.html">Sınav</a>
+        </nav>
+    </aside>
+
+    <main class="main" id="icerik">
+        <section id="deyimler" class="section">
+            <h2><mark>Deyimler</mark></h2>
+            <p class="section-hint">Gündelik konuşmada sık duyulan deyimler. Birini seç: Türkçe anlamını ve örneğini gör, gerçek konuşmalarda nasıl söylendiğini dinle, sonra kartlarına ekleyip tekrar et.</p>
+
+            <!-- Deyim listesi -->
+            <div id="idBrowse">
+                <article class="panel">
+                    <div class="gr-tools">
+                        <input type="text" id="idSearch" placeholder="Deyim ya da Türkçe anlam ara: sır, para, yorgun…" aria-label="Deyim ara" autocomplete="off">
+                    </div>
+                    <div class="segmented id-topics" id="idTopics" role="group" aria-label="Konu"></div>
+                    <p class="word-info" id="idSummary"></p>
+                </article>
+                <div id="idList"></div>
+                <p class="lab-note gr-credit">Türkçe anlamlar, açıklamalar ve örnek cümleler bu uygulama için özgün yazıldı; seviyeler yaklaşıktır.</p>
+            </div>
+
+            <!-- Açık deyim -->
+            <div id="idDetail" hidden>
+                <div class="gr-nav">
+                    <button type="button" class="mini" id="idBack">← Bütün deyimler</button>
+                    <span class="gr-nav-side">
+                        <button type="button" class="mini" id="idPrev">◀ Önceki</button>
+                        <button type="button" class="mini" id="idNext">Sonraki ▶</button>
+                    </span>
+                </div>
+
+                <article class="panel">
+                    <div class="dict-head">
+                        <h3 class="dict-word" id="idTitle"></h3>
+                        <button type="button" class="mini ico-speaker" id="idSpeak">Dinle</button>
+                    </div>
+                    <div class="gr-chips" id="idChips"></div>
+                    <h4 class="dict-subtitle">Anlamı</h4>
+                    <p class="gr-intro" id="idTr"></p>
+                    <p class="gr-summary" id="idNote"></p>
+                    <h4 class="dict-subtitle">Örnek</h4>
+                    <p class="gr-pair"><span class="gr-en" id="idEx"></span><span class="gr-tr" id="idExTr"></span></p>
+                    <div class="dict-save-buttons">
+                        <button type="button" class="mini ico-speaker" id="idSpeakEx">Örneği dinle</button>
+                        <button type="button" class="mini" id="idCard" aria-pressed="false">＋ Kart</button>
+                        <a class="mini" id="idDict">Sözlükte aç</a>
+                    </div>
+                    <p id="idSaveResult" role="status"></p>
+                </article>
+
+                <article class="panel dict-videos">
+                    <h3>Gerçek konuşmalarda dinle</h3>
+                    <p class="dict-note">Deyimi duy, cümleyi durdur ve konuşmacıyla birlikte tekrar et (shadowing).</p>
+
+                    <h4 class="dict-subtitle">YouTube'daki gerçek konuşmalarda</h4>
+                    <p class="dict-note">YouGlish, deyimin geçtiği YouTube videolarını tam o cümleden oynatır; hızı düşürüp cümleyi tekrar dinleyebilirsin.</p>
+                    <button type="button" class="mini" id="idYouglishLoad">Örnekleri getir</button>
+                    <p class="transcript-hint" id="idYouglishStatus"></p>
+                    <div class="dict-youglish" id="idYouglishBox" hidden><div id="idYouglish"></div></div>
+
+                    <h4 class="dict-subtitle">Senin açtığın videolarda</h4>
+                    <p class="transcript-hint" id="idOwnStatus"></p>
+                    <div class="dict-own" id="idOwn"></div>
+
+                    <h4 class="dict-subtitle">Başka sitelerde</h4>
+                    <p class="dict-note">Bu siteler sahneleri kendi sayfalarında oynatır; yeni sekmede açılır.</p>
+                    <div class="dict-links">
+                        <a class="mini" id="idPlayPhrase" target="_blank" rel="noopener">PlayPhrase.me ↗</a>
+                        <a class="mini" id="idYarn" target="_blank" rel="noopener">Yarn ↗</a>
+                        <a class="mini" id="idYouglishSite" target="_blank" rel="noopener">YouGlish ↗</a>
+                    </div>
+                </article>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="js/helpers.js"></script>
+<script src="js/lang.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/account.js"></script>
+<script src="js/course.js"></script>
+<script src="js/store.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/deyimler.js"></script>
+</body>
+</html>
